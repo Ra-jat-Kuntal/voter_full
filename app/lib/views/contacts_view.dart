@@ -38,6 +38,7 @@ class _ContactsViewState extends State<ContactsView> {
     '41-60': {'age_min': 41, 'age_max': 60},
     '60+': {'age_min': 61},
     'birthdays': {'birthday': 'week'},
+    'anniversaries': {'anniversary': 'week'},
   };
 
   @override
@@ -155,7 +156,7 @@ class _ContactsViewState extends State<ContactsView> {
         )),
         const SizedBox(height: 12),
         PillChips<String>(
-          items: [for (final k in _chips.keys) (k, k == 'all' ? 'all'.tr : k == 'male' ? 'male'.tr : k == 'female' ? 'female'.tr : k == 'birthdays' ? 'birthdays'.tr : k)],
+          items: [for (final k in _chips.keys) (k, k == 'all' ? 'all'.tr : k == 'male' ? 'male'.tr : k == 'female' ? 'female'.tr : k == 'birthdays' ? 'birthdays'.tr : k == 'anniversaries' ? 'anniversaries'.tr : k)],
           selected: _chip, onSelect: (v) { setState(() => _chip = v); _reload(); },
         ),
         Padding(

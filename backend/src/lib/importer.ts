@@ -57,7 +57,7 @@ export async function importContacts(me: AuthUser, buf: Buffer, filename: string
 
   // Villages in scope, by lower-case name, for the "village" column.
   const scopeSql = me.role === 'super_admin' ? '' : 'and ancestors @> array[$1::bigint]';
-  const villages = await q<{ id: number; name: string }>(`select id, name from areas where level = 3 ${scopeSql}`, me.role === 'super_admin' ? [] : [me.scope_area_id]);
+  const villages = await q<{ id: number; name: string }>(`select id, name from areas where level = 2 ${scopeSql}`, me.role === 'super_admin' ? [] : [me.scope_area_id]);
   const byName = new Map<string, number | 'dup'>();
   for (const v of villages) byName.set(v.name.toLowerCase(), byName.has(v.name.toLowerCase()) ? 'dup' : v.id);
   const allowed = new Set(villages.map((v) => v.id));

@@ -51,7 +51,7 @@ export default async function (app: FastifyInstance) {
     const f = parse(page.extend({
       status: z.preprocess((v) => (typeof v === 'string' ? v.split(',') : v), z.array(z.enum(STATUSES))).optional(),
       assigned_to: id.optional(), village_id: id.optional(), area_id: id.optional(), contact_id: id.optional(),
-      overdue: z.enum(['true', 'false']).optional(), q: z.string().optional(), mine: z.enum(['true', 'false']).optional(),
+      overdue: z.enum(['true', 'false']).optional(), followup_due: z.enum(['true', 'false']).optional(), q: z.string().optional(), mine: z.enum(['true', 'false']).optional(),
     }), req.query);
     const w = new Where();
     if (req.me.role === 'employee' || f.mine === 'true') w.add(`c.assigned_to = ${w.p(req.me.id)}`);
@@ -62,6 +62,7 @@ export default async function (app: FastifyInstance) {
     if (f.contact_id) w.add(`c.contact_id = ${w.p(f.contact_id)}`);
     if (f.area_id) w.add(`exists (select 1 from areas a where a.id = c.village_id and a.ancestors @> array[${w.p(f.area_id)}::bigint])`);
     if (f.overdue === 'true') w.add(`c.status in ('open','in_progress') and (c.next_follow_up_at < now() or c.due_date < current_date)`);
+    if (f.followup_due === 'true') w.add(`c.status in ('open','in_progress') and c.next_follow_up_at < now() + interval '1 day'`);
     if (f.q) w.add(`(c.title ilike ${w.p('%' + f.q + '%')} or c.ref_no ilike ${w.p('%' + f.q + '%')})`);
     const total = (await one(`select count(*)::int n from complaints c ${w.sql}`, w.params)).n;
     const rows = await q(

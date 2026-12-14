@@ -57,7 +57,7 @@ test('employee only sees contacts linked to their work', async () => {
 test('filters: gender, age, area, search, birthdays', async () => {
   const f = (await call('admin', 'GET', '/api/contacts?gender=F&age_min=30&age_max=40&limit=500')).body;
   assert.ok(f.rows.every((r: any) => r.gender === 'F' && r.age >= 30 && r.age <= 40));
-  const asawar = (await call('admin', 'GET', '/api/areas/search?q=Asawar&level=3')).body[0];
+  const asawar = (await call('admin', 'GET', '/api/areas/search?q=Asawar&level=2')).body[0];
   const inV = (await call('admin', 'GET', `/api/contacts?village_ids=${asawar.id}&limit=1`)).body.total;
   const byArea = (await call('admin', 'GET', `/api/contacts?area_id=${asawar.id}&limit=1`)).body.total;
   assert.equal(inV, byArea);
@@ -70,7 +70,7 @@ test('filters: gender, age, area, search, birthdays', async () => {
 });
 
 test('contacts CRUD with validation, and saved filters', async () => {
-  const v = (await call('rohit', 'GET', '/api/areas/search?q=Rambagh&level=3')).body[0];
+  const v = (await call('rohit', 'GET', '/api/areas/search?q=Rambagh&level=2')).body[0];
   assert.ok(v, 'rohit can pick villages in his tehsil');
   assert.equal((await call('rohit', 'POST', '/api/contacts', { village_id: v.id, name: 'X', mobile: '123' })).status, 400);
   const c = await call('rohit', 'POST', '/api/contacts', { village_id: v.id, name: 'Test Person', mobile: '9811111111', dob: '1990-05-17', gender: 'M' });
@@ -79,7 +79,7 @@ test('contacts CRUD with validation, and saved filters', async () => {
   assert.ok(c.body.age >= 35);
   // employee can now see the contact they added
   assert.equal((await call('rohit', 'GET', `/api/contacts/${c.body.id}`)).status, 200);
-  const khurja = (await call('admin', 'GET', '/api/areas/search?q=Arniya&level=3')).body[0];
+  const khurja = (await call('admin', 'GET', '/api/areas/search?q=Arniya&level=2')).body[0];
   assert.equal((await call('rohit', 'POST', '/api/contacts', { village_id: khurja.id, name: 'Out Of Scope' })).status, 403);
   assert.equal((await call('rohit', 'DELETE', `/api/contacts/${c.body.id}`)).status, 403);
   const up = await call('admin', 'PATCH', `/api/contacts/${c.body.id}`, { status: 'shifted', tags: ['karyakarta'] });
@@ -101,7 +101,7 @@ test('export: CSV for admins with export permission, scoped', async () => {
 });
 
 test('import: CSV with Hindi headers, errors reported per row, upsert by voter no', async () => {
-  const v = (await call('admin', 'GET', '/api/areas/search?q=Kakor&level=3')).body[0];
+  const v = (await call('admin', 'GET', '/api/areas/search?q=Kakor&level=2')).body[0];
   const csv = 'नाम,पिता का नाम,लिंग,आयु,मोबाइल,गाँव,वोटर लिस्ट सं.\n' +
     'Ram Lal,Shyam Lal,पुरुष,45,+91 98765 43210,Kakor,IMP/1\n' +
     'Sita Devi,Ram Lal,F,40,9876543211,Kakor,IMP/2\n' +
@@ -121,7 +121,7 @@ test('import: CSV with Hindi headers, errors reported per row, upsert by voter n
   assert.equal(ram.name, 'Ram Lal Updated');
   assert.equal(ram.mobile, '9876543210');
   // A Mathura admin re-using that voter number must not hijack the Bulandshahr record
-  const mv = (await call('mathura', 'GET', '/api/areas/search?level=3')).body[0];
+  const mv = (await call('mathura', 'GET', '/api/areas/search?level=2')).body[0];
   const body2 = `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="l.csv"\r\nContent-Type: text/csv\r\n\r\nname,village_id,voter no\nHijack,${mv.id},IMP/1\r\n--${boundary}--\r\n`;
   const r2 = await app.inject({ method: 'POST', url: '/api/contacts/import', payload: body2,
     headers: { authorization: `Bearer ${tok.mathura}`, 'content-type': `multipart/form-data; boundary=${boundary}` } });
@@ -139,7 +139,7 @@ test('areas: tree, counts, bulk add, admin cannot add districts', async () => {
   const kids = (await call('admin', 'GET', `/api/areas?parent_id=${bsr.id}`)).body;
   assert.equal(kids.reduce((s: number, k: any) => s + k.contacts, 0), bsr.contacts);
   assert.equal((await call('admin', 'POST', '/api/areas/bulk', { names: ['New District'] })).status, 403);
-  const tehsil = (await call('admin', 'GET', '/api/areas/search?q=Khurja&level=2')).body[0];
+  const tehsil = (await call('admin', 'GET', '/api/areas/search?q=Khurja&level=1')).body[0];
   const b = await call('admin', 'POST', '/api/areas/bulk', { parent_id: tehsil.id, names: ['Navgaon', 'Navgaon', 'Arniya', 'Tilbegampur'] });
   assert.equal(b.body.created, 2);
   assert.equal((await call('mathura', 'GET', `/api/areas/${tehsil.id}`)).status, 403);
@@ -211,8 +211,8 @@ test('calls: logging a call with a follow-up creates a task', async () => {
 });
 
 test('team: admin adds employees in scope only; disabled user cannot sign in', async () => {
-  const t = (await call('admin', 'GET', '/api/areas/search?q=Sikandrabad&level=2')).body[0];
-  const mt = (await call('mathura', 'GET', '/api/areas/search?level=2')).body[0];
+  const t = (await call('admin', 'GET', '/api/areas/search?q=Sikandrabad&level=1')).body[0];
+  const mt = (await call('mathura', 'GET', '/api/areas/search?level=1')).body[0];
   assert.equal((await call('admin', 'POST', '/api/users', { name: 'New Admin', email: 'na@example.com', password: 'Password1', role: 'admin', scope_area_id: t.id })).status, 403);
   assert.equal((await call('admin', 'POST', '/api/users', { name: 'Far Away', email: 'fa@example.com', password: 'Password1', role: 'employee', scope_area_id: mt.id })).status, 403);
   const u = await call('admin', 'POST', '/api/users', { name: 'Vijay Kumar', phone: '9876500099', password: 'Password1', role: 'employee', scope_area_id: t.id });
@@ -241,4 +241,53 @@ test('daily reminders are idempotent', async () => {
   const n2 = (await pool.query('select count(*)::int n from notifications')).rows[0].n;
   assert.ok(r1.pending_digest > 0 && r1.birthday_digest > 0);
   assert.equal(n1, n2);
+});
+
+test('hierarchy: super admin builds District > Tehsil > Village and adds a voter', async () => {
+  const agra = (await call('super', 'GET', '/api/areas')).body.find((a: any) => a.name === 'Agra');
+  assert.equal(agra.level, 0);
+  const t = await call('super', 'POST', '/api/areas/bulk', { parent_id: agra.id, names: ['Kiraoli', 'Etmadpur'] });
+  assert.equal(t.status, 201);
+  assert.deepEqual(t.body.areas.map((a: any) => a.level), [1, 1]);
+  const tehsils = (await call('super', 'GET', `/api/areas?parent_id=${agra.id}`)).body;
+  assert.deepEqual(tehsils.map((a: any) => [a.name, a.level_name]), [['Etmadpur', 'tehsil'], ['Kiraoli', 'tehsil']]);
+  const kiraoli = tehsils.find((a: any) => a.name === 'Kiraoli');
+  const v = await call('super', 'POST', '/api/areas/bulk', { parent_id: kiraoli.id, names: ['Achhnera', 'Magtai'] });
+  assert.deepEqual(v.body.areas.map((a: any) => a.level), [2, 2]);
+  const ach = v.body.areas[0];
+  assert.equal((await call('super', 'POST', '/api/areas/bulk', { parent_id: ach.id, names: ['Too deep'] })).status, 400);
+  assert.equal((await call('super', 'GET', `/api/areas?parent_id=${agra.id}`)).body.find((a: any) => a.name === 'Kiraoli').children, 2);
+  const crumbs = (await call('super', 'GET', `/api/areas/${ach.id}`)).body.breadcrumb.map((b: any) => b.name);
+  assert.deepEqual(crumbs, ['Agra', 'Kiraoli', 'Achhnera']);
+  // voters live in villages only
+  assert.equal((await call('super', 'POST', '/api/contacts', { village_id: kiraoli.id, name: 'Wrong Level' })).status, 400);
+  const c = await call('super', 'POST', '/api/contacts', { village_id: ach.id, name: 'Shyam Babu', mobile: '9811100000' });
+  assert.equal(c.status, 201);
+  assert.equal((await call('super', 'GET', `/api/villages/${ach.id}`)).body.stats.contacts, 1);
+  // rename and delete
+  assert.equal((await call('super', 'PATCH', `/api/areas/${v.body.areas[1].id}`, { name: 'Magtai Khurd' })).body.name, 'Magtai Khurd');
+  assert.equal((await call('super', 'DELETE', `/api/areas/${ach.id}`)).status, 409); // has a contact
+  assert.equal((await call('super', 'DELETE', `/api/areas/${v.body.areas[1].id}`)).status, 200);
+});
+
+test('delayed tasks: manager asks for a reason, employee answers', async () => {
+  const users = (await call('admin', 'GET', '/api/users?role=employee')).body;
+  const pooja = users.find((u: any) => u.name === 'Pooja Singh');
+  const t = (await call('admin', 'POST', '/api/tasks', { title: 'Late task', assigned_to: pooja.id, due_at: new Date(Date.now() - 864e5).toISOString() })).body;
+  assert.ok((await call('admin', 'GET', '/api/reports/delayed')).body.some((x: any) => x.id === t.id));
+  assert.equal((await call('admin', 'POST', `/api/tasks/${t.id}/ask-reason`)).status, 200);
+  const tok = (await call(null, 'POST', '/api/auth/login', { login: 'pooja@example.com', password: 'Employee@123' })).body.token;
+  const r = await app.inject({ method: 'POST', url: `/api/tasks/${t.id}/reason`, payload: { reason: 'Waiting for the Lekhpal' }, headers: { authorization: `Bearer ${tok}` } });
+  assert.equal(r.json().delay_reason, 'Waiting for the Lekhpal');
+  const n = (await call('admin', 'GET', '/api/notifications')).body.rows;
+  assert.ok(n.some((x: any) => x.kind === 'delay_reason_given'));
+});
+
+test('follow-ups due filter and meeting notify', async () => {
+  const fu = (await call('rohit', 'GET', '/api/complaints?followup_due=true')).body;
+  assert.ok(fu.rows.every((x: any) => x.status === 'open' || x.status === 'in_progress'));
+  const ev = (await call('admin', 'GET', '/api/events')).body[0];
+  const r = await call('admin', 'POST', `/api/events/${ev.id}/notify`);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.whatsapp_configured, false);
 });

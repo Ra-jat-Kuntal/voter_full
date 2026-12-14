@@ -134,7 +134,7 @@ export default async function (app: FastifyInstance) {
     const b = parse(contactIn, req.body);
     await assertAreaInScope(req.me, b.village_id);
     const v = await one('select level from areas where id = $1', [b.village_id]);
-    if (v.level !== 3) throw new HttpError(400, 'Contacts belong to a village');
+    if (v.level !== 2) throw new HttpError(400, 'Contacts belong to a village');
     if (b.voter_list_no && (await one('select 1 from contacts where voter_list_no = $1', [b.voter_list_no])))
       throw new HttpError(409, 'That voter list number already exists');
     const c = await one(
@@ -157,7 +157,7 @@ export default async function (app: FastifyInstance) {
     const b = present(parse(contactIn.partial(), req.body), req.body);
     if (b.village_id && b.village_id !== cur.village_id) {
       await assertAreaInScope(req.me, b.village_id);
-      if ((await one('select level from areas where id = $1', [b.village_id])).level !== 3) throw new HttpError(400, 'Contacts belong to a village');
+      if ((await one('select level from areas where id = $1', [b.village_id])).level !== 2) throw new HttpError(400, 'Contacts belong to a village');
     }
     const cols = Object.keys(b) as (keyof typeof b)[];
     if (!cols.length) return cur;

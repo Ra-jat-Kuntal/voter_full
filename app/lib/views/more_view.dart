@@ -35,7 +35,6 @@ class MoreView extends StatelessWidget {
         const SizedBox(height: 12),
         Glass(padding: const EdgeInsets.symmetric(vertical: 6), child: Column(children: [
           if (s.isManager) ...[
-            item(Icons.map_outlined, 'areas'.tr, () => Get.to(() => const AreaBrowser()), color: p.lime),
             item(Icons.checklist_rounded, 'Tasks', () => Get.to(() => const TasksView(standalone: true)), color: p.amber),
             item(Icons.leaderboard_outlined, 'performance'.tr, () => Get.to(() => const PerformanceView()), color: p.sky),
             item(Icons.insights_outlined, 'reports'.tr, () => Get.to(() => const ReportsView()), color: p.rose),
@@ -43,6 +42,7 @@ class MoreView extends StatelessWidget {
           ],
           if (s.isEmployee) item(Icons.leaderboard_outlined, 'performance'.tr, () => Get.to(() => const PerformanceView()), color: p.sky),
           item(Icons.account_balance_outlined, 'directory'.tr, () => Get.to(() => const DirectoryView())),
+          item(Icons.call_outlined, 'call_history'.tr, () => Get.to(() => const CallHistoryView())),
           item(Icons.notifications_none_rounded, 'notifications'.tr, () => Get.to(() => const NotificationsView())),
         ])),
         const SizedBox(height: 12),

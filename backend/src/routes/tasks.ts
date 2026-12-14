@@ -90,6 +90,27 @@ export default async function (app: FastifyInstance) {
     return loadTask(req.me, tid);
   });
 
+  // Management asks the employee why an overdue task is late; the employee answers when completing it.
+  app.post('/tasks/:id/ask-reason', async (req) => {
+    if (!isManager(req.me)) throw forbidden();
+    const { id: tid } = parse(idParam, req.params);
+    const t = await loadTask(req.me, tid);
+    if (t.status === 'done') throw new HttpError(400, 'Task is already done');
+    await notify(t.assigned_to, 'delay_reason', `${req.me.name} asks why this task is late`, t.title, `/tasks/${tid}`, `ask-${tid}-${new Date().toISOString().slice(0, 10)}`);
+    return { ok: true };
+  });
+
+  // Employee gives a reason without completing the task.
+  app.post('/tasks/:id/reason', async (req) => {
+    const { id: tid } = parse(idParam, req.params);
+    const t = await loadTask(req.me, tid);
+    if (t.assigned_to !== req.me.id) throw forbidden();
+    const b = parse(z.object({ reason: z.string().trim().min(2).max(2000) }), req.body);
+    await q('update tasks set delay_reason = $2 where id = $1', [tid, b.reason]);
+    if (t.created_by && t.created_by !== req.me.id) await notify(t.created_by, 'delay_reason_given', `${req.me.name}: reason for delay`, `${t.title}: ${b.reason}`, `/tasks/${tid}`);
+    return loadTask(req.me, tid);
+  });
+
   app.delete('/tasks/:id', async (req) => {
     if (!isManager(req.me)) throw forbidden();
     const { id: tid } = parse(idParam, req.params);

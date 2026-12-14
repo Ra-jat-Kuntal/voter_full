@@ -1,6 +1,6 @@
 # Voter CRM
 
-Constituency office CRM for Uttar Pradesh: contacts (voters), villages, complaints, employee tasks and performance, meetings, development work, officials directory, reminders and reports. Bilingual (English / हिन्दी), light and dark mode.
+Constituency office CRM for Uttar Pradesh, organised as **District → Tehsil → Village**: contacts (voters), villages, complaints, employee tasks and performance, meetings, development work, officials directory, reminders and reports. Bilingual (English / हिन्दी), light and dark mode.
 
 ```
 backend/   Node.js 22 + TypeScript + Fastify REST API on PostgreSQL
@@ -12,8 +12,8 @@ docs/      DATABASE.md (database choice and costs), screenshots/
 
 | Role | Sees |
 |---|---|
-| Super admin | Everything; adds districts and admins; can export |
-| Admin | Everything inside their area (e.g. one district); adds employees there; export only if a super admin allows it |
+| Super admin | Everything; adds districts, tehsils, villages and admins; can export |
+| Admin | Everything inside their area (a district or a tehsil); adds tehsils/villages and employees there; export only if a super admin allows it |
 | Employee | A simplified app: only their own tasks, assigned complaints, and contacts linked to that work or that they added. No access to the full database. |
 
 ## What is in it (spec mapping)
@@ -21,7 +21,7 @@ docs/      DATABASE.md (database choice and costs), screenshots/
 | Spec section | Done |
 |---|---|
 | 1. Centralised database & filters | Contacts with name, father, gender, DOB/age, anniversary, mobile, address, booth, voter no., status, tags. Search by name/mobile/voter no.; filters for area (any level), gender, age range, status, booth, birthday/anniversary (today/7/31 days), has mobile, has open complaint. Saved lists. CSV export (permissioned, formula-injection safe). Excel/CSV import with English or Hindi headers, per-row errors, upsert by voter no. |
-| 2. Village management | Village directory and profile: contacts, gender split, complaints by status, completed / ongoing / proposed work, meeting history. Bulk add areas (one per line). |
+| 2. Village management | Village directory and profile: contacts, gender split, complaints by status, completed / ongoing / proposed work, meeting history. Areas tab: open a district to add its tehsils, open a tehsil to add its villages (paste many at once, one per line); rename or delete from the ⋮ menu. Village search across your area. |
 | 3. Complaints | Register (linked to contact + village), assign, department, authority, priority, due date, status Open → In progress → Resolved → Closed (resolution notes required), follow-up history, escalation to officials. |
 | 4. Tasks & performance | Assign tasks; overdue tasks cannot be completed without a reason for the delay; monthly employee report (assigned, completed, pending, follow-ups, missed, completion rate) with previous-month comparison. |
 | Development work | Per village, with budget, department, photos (upload). |
@@ -67,6 +67,10 @@ The server address can also be changed from the login screen (server icon, top l
 4. **App:** `flutter build apk --release --dart-define=API_URL=https://<your-api>.onrender.com`. For the Play Store, set up signing (see Flutter docs) and change `applicationId` in `app/android/app/build.gradle.kts`.
 5. **Reminders:** run in the API by default. If you run more than one API instance it is still safe (a DB lock makes it run once a day). Alternatively set `RUN_SCHEDULER=false` and call `POST /jobs/daily` with header `x-cron-secret` from any cron.
 6. **WhatsApp:** create a WhatsApp Business number in Meta, get an approved template with one body variable, and set the `WHATSAPP_*` variables.
+
+## Upgrading an existing database
+
+Migrations run automatically when the API starts. `003_three_level_hierarchy.sql` converts the old District > City > Tehsil > Village tree into District > Tehsil > Village: a "city" that holds tehsils is removed and its tehsils move up under the district (same-name tehsils/villages are merged, with their contacts, complaints and users re-pointed). Areas added from the old app (district > "tehsil" > "village") already have the right shape and keep it. Take a Supabase backup before deploying, as with any migration.
 
 ## API overview
 

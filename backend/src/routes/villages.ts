@@ -4,11 +4,13 @@ import { one, q } from '../db.js';
 import { assertAreaInScope, inScope, isManager, requireRole } from '../auth.js';
 import { HttpError, Where, forbidden, id, idParam, optDate, optTs, page, parse, present } from '../lib/http.js';
 import { logActivity } from '../lib/activity.js';
+import { sendWhatsApp } from '../lib/whatsapp.js';
+import { config } from '../config.js';
 
 async function village(me: any, vid: number) {
   await assertAreaInScope(me, vid);
   const v = await one('select id, name, name_hi, meta, ancestors, level from areas where id = $1', [vid]);
-  if (v.level !== 3) throw new HttpError(400, 'Not a village');
+  if (v.level !== 2) throw new HttpError(400, 'Not a village');
   return v;
 }
 
@@ -40,7 +42,7 @@ export default async function (app: FastifyInstance) {
     if (!isManager(req.me)) throw forbidden();
     const f = parse(page.extend({ q: z.string().optional(), area_id: id.optional() }), req.query);
     const w = new Where();
-    w.add('a.level = 3');
+    w.add('a.level = 2');
     w.add(inScope(req.me, w, 'a.id'));
     if (f.q) w.add(`a.name ilike ${w.p('%' + f.q + '%')}`);
     if (f.area_id) w.add(`a.ancestors @> array[${w.p(f.area_id)}::bigint]`);
@@ -226,6 +228,23 @@ export default async function (app: FastifyInstance) {
                          select $1, c.id from contacts c where c.id = any($2::bigint[]) and ${scope}
                        on conflict do nothing returning contact_id`, w.params);
     return { added: r.length };
+  });
+
+  // Send the meeting notice on WhatsApp now to every invited contact with a mobile number.
+  app.post('/events/:id/notify', async (req) => {
+    requireRole(req, 'super_admin', 'admin');
+    const { id: eid } = parse(idParam, req.params);
+    const e = await loadEvent(req.me, eid);
+    const people = await q(`select c.id, c.mobile from event_participants p join contacts c on c.id = p.contact_id where p.event_id = $1 and c.mobile is not null`, [eid]);
+    const when = new Date(e.starts_at).toLocaleString('en-IN', { timeZone: config.timezone, dateStyle: 'medium', timeStyle: 'short' });
+    let sent = 0;
+    for (const p of people) {
+      if (await sendWhatsApp(p.mobile, `${e.title}, ${when}${e.location ? ', ' + e.location : ''}`)) {
+        sent++;
+        await q('update event_participants set reminded_at = now() where event_id = $1 and contact_id = $2', [eid, p.id]);
+      }
+    }
+    return { recipients: people.length, sent, whatsapp_configured: Boolean(config.whatsapp.token) };
   });
 
   app.put('/events/:id/attendance', async (req) => {

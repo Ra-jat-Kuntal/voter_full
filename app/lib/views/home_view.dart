@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../core/widgets.dart';
 import 'contacts_view.dart';
 import 'complaints_view.dart';
+import 'areas_view.dart';
 import 'misc_views.dart';
 import 'tasks_view.dart';
 import 'calendar_view.dart';
@@ -84,7 +85,7 @@ class _HomeViewState extends State<HomeView> {
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: InkWell(
-                            onTap: () => Get.to(() => AreaBrowser(rootId: a['id'], rootName: a['name'])),
+                            onTap: () => Get.to(() => AreaBrowser(rootId: a['id'], rootName: a['name'], rootLevel: a['level'])),
                             child: Row(children: [
                               SizedBox(width: 110, child: Text(a['name'], overflow: TextOverflow.ellipsis)),
                               Expanded(child: ClipRRect(
@@ -164,11 +165,14 @@ class EmployeeHome extends StatelessWidget {
               crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.45,
               children: [
-                _MiniStat(icon: Icons.today_outlined, color: p.lime, value: m['today'], label: 'today'.tr),
-                _MiniStat(icon: Icons.warning_amber_rounded, color: p.coral, value: m['overdue'], label: 'overdue'.tr),
+                _MiniStat(icon: Icons.today_outlined, color: p.lime, value: m['today'], label: 'today'.tr,
+                    onTap: () => Get.to(() => const TasksView(standalone: true, initialTab: 'today'))),
+                _MiniStat(icon: Icons.warning_amber_rounded, color: p.coral, value: m['overdue'], label: 'overdue'.tr,
+                    onTap: () => Get.to(() => const TasksView(standalone: true, initialTab: 'overdue'))),
                 _MiniStat(icon: Icons.report_outlined, color: p.amber, value: m['open_complaints'], label: 'complaints'.tr,
                     onTap: () => Get.to(() => const ComplaintsView(standalone: true))),
-                _MiniStat(icon: Icons.phone_callback_outlined, color: p.sky, value: m['follow_ups_due'], label: 'follow_ups'.tr),
+                _MiniStat(icon: Icons.phone_callback_outlined, color: p.sky, value: m['follow_ups_due'], label: 'pending_follow_ups'.tr,
+                    onTap: () => Get.to(() => const ComplaintsView(standalone: true, initialTab: 'followup'))),
               ],
             ),
             SectionTitle('today'.tr, trailing: Text('${(data[1] as List).length}', style: TextStyle(color: p.muted))),
