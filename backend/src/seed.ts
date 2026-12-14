@@ -10,12 +10,12 @@ import { migrate } from './migrate.js';
 
 const DISTRICTS = 'Agra,Aligarh,Ambedkar Nagar,Amethi,Amroha,Auraiya,Ayodhya,Azamgarh,Baghpat,Bahraich,Ballia,Balrampur,Banda,Barabanki,Bareilly,Basti,Bhadohi,Bijnor,Budaun,Bulandshahr,Chandauli,Chitrakoot,Deoria,Etah,Etawah,Farrukhabad,Fatehpur,Firozabad,Gautam Buddha Nagar,Ghaziabad,Ghazipur,Gonda,Gorakhpur,Hamirpur,Hapur,Hardoi,Hathras,Jalaun,Jaunpur,Jhansi,Kannauj,Kanpur Dehat,Kanpur Nagar,Kasganj,Kaushambi,Kushinagar,Lakhimpur Kheri,Lalitpur,Lucknow,Maharajganj,Mahoba,Mainpuri,Mathura,Mau,Meerut,Mirzapur,Moradabad,Muzaffarnagar,Pilibhit,Pratapgarh,Prayagraj,Raebareli,Rampur,Saharanpur,Sambhal,Sant Kabir Nagar,Shahjahanpur,Shamli,Shravasti,Siddharthnagar,Sitapur,Sonbhadra,Sultanpur,Unnao,Varanasi'.split(',');
 
-// Demo tree under Bulandshahr (city > tehsil > villages).
-const DEMO: Record<string, Record<string, string[]>> = {
-  Bulandshahr: { Bulandshahr: ['Chandauk', 'Chanderu', 'Asawar', 'Rambagh', 'Kakor'] },
-  Khurja: { Khurja: ['Arniya', 'Jhajhar', 'Pachauta'] },
-  Sikandrabad: { Sikandrabad: ['Dhanaura', 'Ranchi Bangar'] },
-  Anupshahr: { Anupshahr: ['Ahar', 'Jahangirabad'] },
+// Demo tree under Bulandshahr: tehsil > villages.
+const DEMO: Record<string, string[]> = {
+  Bulandshahr: ['Chandauk', 'Chanderu', 'Asawar', 'Rambagh', 'Kakor'],
+  Khurja: ['Arniya', 'Jhajhar', 'Pachauta'],
+  Sikandrabad: ['Dhanaura', 'Ranchi Bangar'],
+  Anupshahr: ['Ahar', 'Jahangirabad'],
 };
 
 async function area(parent: number | null, level: number, name: string): Promise<number> {
@@ -44,16 +44,13 @@ export async function seed(demo: boolean, log = console.log) {
 
   const villages: number[] = [];
   let tehsilBulandshahr = 0, tehsilKhurja = 0;
-  for (const [city, tehsils] of Object.entries(DEMO)) {
-    const c = await area(ids.Bulandshahr, 1, city);
-    for (const [t, vs] of Object.entries(tehsils)) {
-      const tid = await area(c, 2, t);
-      if (t === 'Bulandshahr') tehsilBulandshahr = tid;
-      if (t === 'Khurja') tehsilKhurja = tid;
-      for (const v of vs) villages.push(await area(tid, 3, v));
-    }
+  for (const [t, vs] of Object.entries(DEMO)) {
+    const tid = await area(ids.Bulandshahr, 1, t);
+    if (t === 'Bulandshahr') tehsilBulandshahr = tid;
+    if (t === 'Khurja') tehsilKhurja = tid;
+    for (const v of vs) villages.push(await area(tid, 2, v));
   }
-  const mathura = await area(await area(await area(ids.Mathura, 1, 'Mathura'), 2, 'Mathura'), 3, 'Vrindavan Gramin');
+  const mathura = await area(await area(ids.Mathura, 1, 'Mathura'), 2, 'Vrindavan Gramin');
   villages.push(mathura);
 
   const admin = await user('Anil Kapoor', 'admin@example.com', '9876500001', 'admin', ids.Bulandshahr, 'Admin@123', { can_export: true });

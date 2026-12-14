@@ -8,6 +8,7 @@ import 'complaints_view.dart';
 import 'calendar_view.dart';
 import 'tasks_view.dart';
 import 'more_view.dart';
+import 'areas_view.dart';
 
 class ShellView extends StatefulWidget {
   const ShellView({super.key});
@@ -39,19 +40,21 @@ class _ShellViewState extends State<ShellView> {
         : <(IconData, String, Widget)>[
             (Icons.home_outlined, 'home', const HomeView()),
             (Icons.groups_2_outlined, 'contacts', const ContactsView()),
+            (Icons.map_outlined, 'areas', const AreaBrowser(tab: true)),
             (Icons.report_outlined, 'complaints', const ComplaintsView()),
             (Icons.calendar_month_outlined, 'calendar', const CalendarView()),
             (Icons.more_horiz_rounded, 'more', const MoreView()),
           ];
     return Stack(children: [
       IndexedStack(index: _tab, children: [for (final t in tabs) t.$3]),
+      // (the bell badge refreshes whenever the tab changes)
       Positioned(
         left: 0, right: 0, bottom: 0,
         child: SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: Center(child: FloatingNav(icons: [for (final t in tabs) (t.$1, t.$2.tr)], index: _tab, onTap: (i) => setState(() => _tab = i))),
+            child: Center(child: FloatingNav(icons: [for (final t in tabs) (t.$1, t.$2.tr)], index: _tab, onTap: (i) { setState(() => _tab = i); s.refreshUnread(); })),
           ),
         ),
       ),
@@ -79,7 +82,7 @@ class FloatingNav extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             for (var i = 0; i < icons.length; i++)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
+                padding: EdgeInsets.symmetric(horizontal: icons.length > 5 ? 2 : 3),
                 child: Tooltip(
                   message: icons[i].$2,
                   child: Semantics(
@@ -87,7 +90,7 @@ class FloatingNav extends StatelessWidget {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOut,
-                      width: 54, height: 54,
+                      width: icons.length > 5 ? 48 : 54, height: icons.length > 5 ? 48 : 54,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: i == index ? p.ink : p.glass,

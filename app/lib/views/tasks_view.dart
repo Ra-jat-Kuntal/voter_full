@@ -9,13 +9,14 @@ import 'complaints_view.dart';
 
 class TasksView extends StatefulWidget {
   final bool standalone;
-  const TasksView({super.key, this.standalone = false});
+  final String initialTab;
+  const TasksView({super.key, this.standalone = false, this.initialTab = 'open'});
   @override
   State<TasksView> createState() => _TasksViewState();
 }
 
 class _TasksViewState extends State<TasksView> {
-  String _tab = 'open';
+  late String _tab = widget.initialTab;
   Key _k = UniqueKey();
   @override
   Widget build(BuildContext context) {
@@ -90,6 +91,22 @@ class TaskTile extends StatelessWidget {
           Text([t['complaint_ref'], t['contact_name'], t['village'], if (!Session.to.isEmployee) t['assignee']].whereType<String>().join(' · '),
               style: TextStyle(color: p.muted, fontSize: 12.5)),
           if (t['delay_reason'] != null) Text('${'delay_reason'.tr}: ${t['delay_reason']}', style: TextStyle(color: p.coral, fontSize: 12)),
+          if (t['overdue'] == true && t['delay_reason'] == null)
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact, foregroundColor: p.coral),
+              icon: const Icon(Icons.help_outline_rounded, size: 16),
+              label: Text(Session.to.id == t['assigned_to'] ? 'give_reason'.tr : 'ask_reason'.tr),
+              onPressed: () async {
+                if (Session.to.id != t['assigned_to']) {
+                  if (await guard(() => Api.i.post('/tasks/${t['id']}/ask-reason')) != null) toast('${t['assignee']} ✓');
+                  return;
+                }
+                final c = TextEditingController();
+                final ok = await Get.dialog<bool>(AlertDialog(title: Text('delay_reason'.tr), content: TextField(controller: c, maxLines: 3, autofocus: true),
+                    actions: [TextButton(onPressed: () => Get.back(result: false), child: Text('cancel'.tr)), FilledButton(onPressed: () => Get.back(result: true), child: Text('save'.tr))]));
+                if (ok == true && c.text.trim().length > 1) { await guard(() => Api.i.post('/tasks/${t['id']}/reason', {'reason': c.text.trim()})); await onChanged?.call(); }
+              },
+            )),
         ])),
         if (t['due_at'] != null)
           Container(

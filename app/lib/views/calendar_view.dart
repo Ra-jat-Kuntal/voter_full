@@ -162,6 +162,15 @@ class EventDetail extends StatelessWidget {
                   if (r != null) { toast('Invited ${r['added']}'); reload(); }
                 },
               )),
+            if (Session.to.isManager && ps.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(top: 8), child: OutlinedButton.icon(
+                icon: const Icon(Icons.campaign_outlined), label: Text('send_notice'.tr),
+                onPressed: () async {
+                  final r = await guard(() => Api.i.post('/events/$id/notify'));
+                  if (r == null) return;
+                  toast(r['whatsapp_configured'] == true ? '${r['sent']}/${r['recipients']} sent' : 'WhatsApp is not set up on the server yet');
+                },
+              )),
             SectionTitle('${'invited'.tr} (${ps.length})'),
             Glass(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: Column(children: [
               if (ps.isEmpty) const Empty(),

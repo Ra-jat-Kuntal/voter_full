@@ -5,7 +5,7 @@ import { assertAreaInScope, inScope, requireRole, type AuthUser } from '../auth.
 import { HttpError, Where, forbidden, id, idParam, parse } from '../lib/http.js';
 import { logActivity } from '../lib/activity.js';
 
-export const LEVELS = ['district', 'city', 'tehsil', 'village'] as const;
+export const LEVELS = ['district', 'tehsil', 'village'] as const;
 
 async function contactCounts(ids: number[]): Promise<Map<number, number>> {
   if (!ids.length) return new Map();
@@ -46,12 +46,14 @@ export default async function (app: FastifyInstance) {
       );
     }
     const counts = await contactCounts(rows.map((r) => r.id));
-    return rows.map((r) => ({ ...r, level_name: LEVELS[r.level], contacts: counts.get(r.id) ?? 0 }));
+    const kids = new Map((await q<{ id: number; n: number }>(
+      'select parent_id as id, count(*)::int as n from areas where parent_id = any($1::bigint[]) group by parent_id', [rows.map((r) => r.id)])).map((r) => [r.id, r.n]));
+    return rows.map((r) => ({ ...r, level_name: LEVELS[r.level], contacts: counts.get(r.id) ?? 0, children: kids.get(r.id) ?? 0 }));
   });
 
   // Picker search, e.g. villages in my scope.
   app.get('/areas/search', async (req) => {
-    const f = parse(z.object({ q: z.string().default(''), level: z.coerce.number().int().min(0).max(3).optional() }), req.query);
+    const f = parse(z.object({ q: z.string().default(''), level: z.coerce.number().int().min(0).max(2).optional() }), req.query);
     const w = new Where();
     w.add(inScope(req.me, w, 'a.id'));
     if (f.q) w.add(`a.name ilike ${w.p('%' + f.q + '%')}`);
@@ -82,7 +84,7 @@ export default async function (app: FastifyInstance) {
     if (b.parent_id) {
       await assertAreaInScope(req.me, b.parent_id);
       const p = await one('select level from areas where id = $1', [b.parent_id]);
-      if (p.level >= 3) throw new HttpError(400, 'Villages cannot have children');
+      if (p.level >= 2) throw new HttpError(400, 'Villages cannot contain other areas');
       level = p.level + 1;
     } else if (req.me.role !== 'super_admin') throw forbidden('Only a super admin can add districts');
     const created = await tx(async (c) => {

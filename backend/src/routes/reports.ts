@@ -65,7 +65,7 @@ export default async function (app: FastifyInstance) {
     const vs = inScope(me, w, 'v.id');
     const totals = await one(
       `select (select count(*) from contacts c where ${cs})::int as contacts,
-              (select count(*) from areas v where v.level = 3 and ${vs})::int as villages,
+              (select count(*) from areas v where v.level = 2 and ${vs})::int as villages,
               (select count(*) from complaints c where ${cs})::int as complaints,
               (select count(*) from complaints c where ${cs} and c.status in ('open','in_progress'))::int as complaints_pending,
               (select count(*) from complaints c where ${cs} and c.status in ('resolved','closed'))::int as complaints_resolved,
@@ -79,7 +79,7 @@ export default async function (app: FastifyInstance) {
     const base = me.role === 'super_admin' ? null : me.scope_area_id;
     const kids = await q(
       `select a.id, a.name, a.level, count(c.id)::int as contacts
-         from areas a left join areas v on v.ancestors @> array[a.id] and v.level = 3 left join contacts c on c.village_id = v.id
+         from areas a left join areas v on v.ancestors @> array[a.id] and v.level = 2 left join contacts c on c.village_id = v.id
         where ${base ? 'a.parent_id = $1' : 'a.parent_id is null'} group by a.id order by contacts desc, a.name limit 10`,
       base ? [base] : []);
     const weekly = await q(

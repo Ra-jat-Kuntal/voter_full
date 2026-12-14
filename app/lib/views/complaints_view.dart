@@ -9,13 +9,14 @@ import 'contacts_view.dart';
 
 class ComplaintsView extends StatefulWidget {
   final bool standalone;
-  const ComplaintsView({super.key, this.standalone = false});
+  final String initialTab;
+  const ComplaintsView({super.key, this.standalone = false, this.initialTab = 'active'});
   @override
   State<ComplaintsView> createState() => _ComplaintsViewState();
 }
 
 class _ComplaintsViewState extends State<ComplaintsView> {
-  String _tab = 'active';
+  late String _tab = widget.initialTab;
   String _q = '';
   Key _k = UniqueKey();
   void _reload() => setState(() => _k = UniqueKey());
@@ -25,6 +26,7 @@ class _ComplaintsViewState extends State<ComplaintsView> {
         ...switch (_tab) {
           'active' => {'status': 'open,in_progress'},
           'overdue' => {'overdue': 'true'},
+          'followup' => {'followup_due': 'true'},
           'all' => <String, dynamic>{},
           _ => {'status': _tab},
         },
@@ -42,7 +44,7 @@ class _ComplaintsViewState extends State<ComplaintsView> {
         SearchBox(hint: 'Search title or ref no.', onChanged: (v) { _q = v; _reload(); }),
         const SizedBox(height: 12),
         PillChips<String>(
-          items: [('active', 'pending'.tr), ('overdue', 'overdue'.tr), ('resolved', 'resolved'.tr), ('closed', 'closed'.tr), ('all', 'all'.tr)],
+          items: [('active', 'pending'.tr), ('followup', 'follow_ups'.tr), ('overdue', 'overdue'.tr), ('resolved', 'resolved'.tr), ('closed', 'closed'.tr), ('all', 'all'.tr)],
           selected: _tab, onSelect: (v) { _tab = v; _reload(); },
         ),
         const SizedBox(height: 8),
@@ -228,7 +230,7 @@ class ComplaintForm extends StatefulWidget {
 class _ComplaintFormState extends State<ComplaintForm> {
   final _title = TextEditingController(), _desc = TextEditingController(), _dept = TextEditingController();
   late Map? _contact = widget.contact;
-  Map? _village, _assignee;
+  Map? _village, _assignee, _authority;
   String? _cat;
   int _prio = 2;
   DateTime? _follow;
@@ -262,7 +264,7 @@ class _ComplaintFormState extends State<ComplaintForm> {
           'title': _title.text.trim(), 'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(),
           'contact_id': _contact?['id'], 'village_id': _village?['id'], 'category': _cat,
           'department': _dept.text.trim().isEmpty ? null : _dept.text.trim(), 'priority': _prio,
-          'assigned_to': _assignee?['id'], 'next_follow_up_at': _follow?.toUtc().toIso8601String(),
+          'assigned_to': _assignee?['id'], 'authority_id': _authority?['id'], 'next_follow_up_at': _follow?.toUtc().toIso8601String(),
         }));
     if (mounted) setState(() => _busy = false);
     if (r != null) Get.back(result: r);
@@ -287,6 +289,17 @@ class _ComplaintFormState extends State<ComplaintForm> {
           Wrap(spacing: 8, runSpacing: 8, children: [for (final c in cats) ChoiceChip(label: Text(c), selected: _cat == c, onSelected: (_) => setState(() => _cat = c))]),
           const SizedBox(height: 12),
           TextField(controller: _dept, decoration: InputDecoration(labelText: 'department'.tr)),
+          const SizedBox(height: 12),
+          PickerField(label: 'authority'.tr, value: _authority == null ? null : '${_authority!['designation']} · ${_authority!['name']}', icon: Icons.account_balance_outlined,
+              onTap: () async {
+                final list = await guard(() => Api.i.get('/authorities'));
+                if (list == null) return;
+                final a = await Get.bottomSheet<Map>(SizedBox(height: 460, child: ListView(children: [
+                  for (final x in list) ListTile(title: Text(x['name']), subtitle: Text([x['designation'], x['department']].whereType<String>().join(' · ')),
+                      onTap: () => Get.back(result: x)),
+                ])));
+                if (a != null) setState(() { _authority = a; if (_dept.text.isEmpty && a['department'] != null) _dept.text = a['department']; });
+              }),
           const SizedBox(height: 12),
           SegmentedButton<int>(
             segments: const [ButtonSegment(value: 1, label: Text('High')), ButtonSegment(value: 2, label: Text('Normal')), ButtonSegment(value: 3, label: Text('Low'))],

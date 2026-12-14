@@ -85,6 +85,7 @@ class _PerformanceViewState extends State<PerformanceView> {
             return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
               if (rows.isEmpty) const Empty(icon: Icons.badge_outlined),
               if (rows.length >= 3) _podium(context, rows.take(3).toList()),
+              if (Session.to.isManager) _DelayedTasks(),
               for (final r in rows)
                 Glass(
                   margin: const EdgeInsets.only(bottom: 10),
@@ -146,79 +147,69 @@ class _PerformanceViewState extends State<PerformanceView> {
   }
 }
 
-// ---------------------------------------------------------------- areas & villages
-class AreaBrowser extends StatefulWidget {
-  final int? rootId;
-  final String? rootName;
-  const AreaBrowser({super.key, this.rootId, this.rootName});
-  @override
-  State<AreaBrowser> createState() => _AreaBrowserState();
-}
-
-class _AreaBrowserState extends State<AreaBrowser> {
-  Key _k = UniqueKey();
-  String _q = '';
-  static const levels = ['District', 'City', 'Tehsil', 'Village'];
-
-  Future<void> _add() async {
-    final c = TextEditingController();
-    final ok = await Get.dialog<bool>(AlertDialog(
-      title: Text('add_areas'.tr),
-      content: TextField(controller: c, maxLines: 8, decoration: InputDecoration(hintText: 'one_per_line'.tr)),
-      actions: [TextButton(onPressed: () => Get.back(result: false), child: Text('cancel'.tr)), FilledButton(onPressed: () => Get.back(result: true), child: Text('save'.tr))],
-    ));
-    final names = c.text.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-    if (ok != true || names.isEmpty) return;
-    final r = await guard(() => Api.i.post('/areas/bulk', {'parent_id': widget.rootId, 'names': names}));
-    if (r != null) { toast('Added ${r['created']}, skipped ${r['skipped']}'); setState(() => _k = UniqueKey()); }
-  }
-
+/// Overdue tasks across the team, with a button to ask the employee for the reason.
+class _DelayedTasks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    return AppPage(
-      title: widget.rootName ?? 'areas'.tr,
-      action: Session.to.isManager ? RoundButton(icon: Icons.add_rounded, tooltip: 'add_areas'.tr, onTap: _add) : null,
-      body: Column(children: [
-        SearchBox(hint: 'search_place'.tr, onChanged: (v) => setState(() => _q = v.toLowerCase())),
-        const SizedBox(height: 8),
-        Expanded(child: Loader<List>(
-          key: _k,
-          load: () async => await Api.i.get('/areas', {'parent_id': widget.rootId}),
-          builder: (c, rows, reload) {
-            final list = rows.where((a) => _q.isEmpty || (a['name'] as String).toLowerCase().contains(_q)).toList();
-            final max = rows.fold<num>(1, (m, a) => a['contacts'] > m ? a['contacts'] : m);
-            return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
-              if (list.isEmpty) const Empty(icon: Icons.map_outlined),
-              for (final a in list)
-                Glass(
-                  margin: const EdgeInsets.only(bottom: 10), radius: 22,
-                  onTap: () => a['level'] == 3 ? Get.to(() => VillageProfile(id: a['id'])) : Get.to(() => AreaBrowser(rootId: a['id'], rootName: a['name'])),
-                  child: Row(children: [
-                    Container(width: 42, height: 42, decoration: BoxDecoration(color: a['level'] == 3 ? p.lime : p.sky, shape: BoxShape.circle),
-                        child: Icon(a['level'] == 3 ? Icons.home_work_outlined : Icons.map_outlined, color: const Color(0xFF1A1D16), size: 20)),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(a['name'], style: const TextStyle(fontWeight: FontWeight.w500)),
-                      const SizedBox(height: 6),
-                      ClipRRect(borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(value: a['contacts'] / max, minHeight: 6, backgroundColor: p.track, color: p.amber)),
-                    ])),
-                    const SizedBox(width: 12),
-                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text(fmtNum(a['contacts']), style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text(levels[a['level']], style: TextStyle(color: p.muted, fontSize: 11)),
-                    ]),
-                  ]),
-                ),
-            ]);
-          },
-        )),
-      ]),
+    return FutureBuilder(
+      future: Api.i.get('/reports/delayed'),
+      builder: (c, s) {
+        final rows = (s.data as List?) ?? [];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Glass(
+          margin: const EdgeInsets.only(bottom: 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [Text('delayed'.tr, style: Theme.of(context).textTheme.titleMedium), const Spacer(), Tag('${rows.length}', color: p.coral)]),
+            const SizedBox(height: 6),
+            for (final t in rows.take(15))
+              ListTile(
+                contentPadding: EdgeInsets.zero, dense: true,
+                title: Text(t['title']),
+                subtitle: Text('${t['assignee']} · ${fmtDateTime(t['due_at'])}${t['delay_reason'] != null ? '\n${'delay_reason'.tr}: ${t['delay_reason']}' : ''}'),
+                trailing: t['delay_reason'] != null ? Icon(Icons.check_rounded, color: p.lime) : TextButton(
+                  onPressed: () async { if (await guard(() => Api.i.post('/tasks/${t['id']}/ask-reason')) != null) toast('${t['assignee']} ✓'); },
+                  child: Text('ask_reason'.tr)),
+              ),
+          ]),
+        );
+      },
     );
   }
 }
 
+// ---------------------------------------------------------------- call history
+class CallHistoryView extends StatelessWidget {
+  const CallHistoryView({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return AppPage(
+      title: 'call_history'.tr,
+      body: Loader<List>(
+        load: () async => await Api.i.get('/calls', {'limit': 200}),
+        builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+          if (rows.isEmpty) const Empty(icon: Icons.phone_disabled_outlined),
+          for (final x in rows)
+            Glass(margin: const EdgeInsets.only(bottom: 8), radius: 22,
+              onTap: () => Get.to(() => ContactDetail(id: x['contact_id'])),
+              child: Row(children: [
+                Icon(x['direction'] == 'incoming' ? Icons.call_received_rounded : Icons.call_made_rounded, color: x['outcome'] == 'connected' ? p.lime : p.coral),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(x['contact_name'], style: const TextStyle(fontWeight: FontWeight.w500)),
+                  Text('${(x['outcome'] as String).replaceAll('_', ' ')} · ${(x['duration_sec'] / 60).toStringAsFixed(1)} min · ${x['by']}${x['notes'] != null ? ' · ${x['notes']}' : ''}',
+                      style: TextStyle(color: p.muted, fontSize: 12.5)),
+                ])),
+                Text(fmtDateTime(x['started_at']), style: TextStyle(color: p.muted, fontSize: 12)),
+              ])),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- villages
 class VillageProfile extends StatefulWidget {
   final int id;
   const VillageProfile({super.key, required this.id});
@@ -250,8 +241,23 @@ class _VillageProfileState extends State<VillageProfile> {
                   label: '${st['male']} ${'male'.tr} · ${st['female']} ${'female'.tr}'),
             ),
             const SizedBox(height: 12),
-            if (prof.isNotEmpty)
-              Glass(child: Wrap(spacing: 8, runSpacing: 8, children: [for (final e in prof.entries) Tag('${e.key}: ${e.value}', outline: true)])),
+            Row(children: [
+              Expanded(child: FilledButton.icon(icon: const Icon(Icons.person_add_alt_1_outlined), label: Text('add_contact'.tr),
+                  onPressed: () async { if (await Get.to(() => ContactForm(village: {'id': v['id'], 'name': v['name']})) != null) reload(); })),
+              if (Session.to.isManager) ...[
+                const SizedBox(width: 10),
+                Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.edit_note_rounded), label: Text('edit_profile'.tr),
+                    onPressed: () async { if (await _editProfile(v['id'], prof)) reload(); })),
+              ],
+            ]),
+            const SizedBox(height: 12),
+            Glass(child: Column(children: [
+              for (final k in ['pradhan', 'population', 'pincode'])
+                Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+                  SizedBox(width: 120, child: Text(k.tr, style: TextStyle(color: p.muted))), Expanded(child: Text('${prof[k] ?? '–'}')),
+                ])),
+              if (prof['notes'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${prof['notes']}')),
+            ])),
             SectionTitle('complaints'.tr),
             Row(children: [
               for (final s in ['open', 'in_progress', 'resolved', 'closed'])
@@ -302,6 +308,24 @@ class _VillageProfileState extends State<VillageProfile> {
       ),
     );
   }
+}
+
+Future<bool> _editProfile(int id, Map prof) async {
+  final c = {for (final k in ['pradhan', 'population', 'pincode', 'notes']) k: TextEditingController(text: prof[k]?.toString() ?? '')};
+  final ok = await Get.bottomSheet<bool>(Builder(builder: (context) => Padding(
+    padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+    child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('edit_profile'.tr, style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 12),
+      for (final k in c.keys) Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: c[k],
+          keyboardType: k == 'population' || k == 'pincode' ? TextInputType.number : null, maxLines: k == 'notes' ? 3 : 1,
+          decoration: InputDecoration(labelText: k.tr))),
+      FilledButton(onPressed: () => Get.back(result: true), child: Text('save'.tr)),
+    ])),
+  )), isScrollControlled: true);
+  if (ok != true) return false;
+  final meta = {for (final e in c.entries) e.key: e.key == 'population' ? int.tryParse(e.value.text) : (e.value.text.trim().isEmpty ? null : e.value.text.trim())};
+  return await guard(() => Api.i.patch('/areas/$id', {'meta': meta})) != null;
 }
 
 class WorkForm extends StatefulWidget {
@@ -516,21 +540,32 @@ class _TeamViewState extends State<TeamView> {
 }
 
 // ---------------------------------------------------------------- reports
-class ReportsView extends StatelessWidget {
+class ReportsView extends StatefulWidget {
   const ReportsView({super.key});
+  @override
+  State<ReportsView> createState() => _ReportsViewState();
+}
+
+class _ReportsViewState extends State<ReportsView> {
+  int _days = 30;
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    String d(DateTime x) => x.toIso8601String().substring(0, 10);
+    final now = DateTime.now();
     return AppPage(
       title: 'reports'.tr,
-      body: Loader<Map>(
-        load: () async => Map.from(await Api.i.get('/reports/summary')),
+      body: Column(children: [
+        PillChips<int>(items: const [(7, '7 days'), (14, '14 days'), (30, '30 days'), (90, '90 days'), (365, '1 year')], selected: _days,
+            onSelect: (v) => setState(() => _days = v)),
+        const SizedBox(height: 8),
+        Expanded(child: Loader<Map>(
+        key: ValueKey(_days),
+        load: () async => Map.from(await Api.i.get('/reports/summary', {'from': d(now.subtract(Duration(days: _days))), 'to': d(now.add(const Duration(days: 1)))})),
         builder: (context, r, reload) {
           final cats = List<Map>.from(r['complaints_by_category']);
           final maxC = cats.fold<num>(1, (m, c) => c['n'] > m ? c['n'] : m);
           return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
-            Text('Last 30 days', style: TextStyle(color: p.muted)),
-            const SizedBox(height: 10),
             GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.5,
               children: [
                 for (final (k, label, color) in [
@@ -563,7 +598,8 @@ class ReportsView extends StatelessWidget {
                   child: Row(children: [Expanded(child: Text(v['name'])), Tag('${v['complaints']}', color: p.amber)])),
           ]);
         },
-      ),
+      )),
+      ]),
     );
   }
 }

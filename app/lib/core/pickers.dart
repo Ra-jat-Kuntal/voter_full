@@ -5,8 +5,8 @@ import 'api.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Bottom sheet that searches areas in the caller's scope. level 3 = villages.
-Future<Map?> pickArea({int? level = 3, String? title}) => Get.bottomSheet<Map>(
+/// Bottom sheet that searches areas in the caller's scope. Levels: 0 district, 1 tehsil, 2 village.
+Future<Map?> pickArea({int? level = 2, String? title}) => Get.bottomSheet<Map>(
       _AreaPicker(level: level, title: title ?? 'village'.tr), isScrollControlled: true);
 
 class _AreaPicker extends StatefulWidget {
@@ -39,6 +39,7 @@ class _AreaPickerState extends State<_AreaPicker> {
           Expanded(child: ListView(children: [
             for (final a in _rows)
               ListTile(
+                leading: Icon(areaIcon(a['level']), color: context.pal.muted),
                 title: Text(a['name']),
                 subtitle: a['path'] == null ? null : Text(a['path'], style: TextStyle(color: context.pal.muted)),
                 onTap: () => Get.back(result: a),
@@ -90,3 +91,8 @@ class PickerField extends StatelessWidget {
         ),
       );
 }
+
+/// District / Tehsil / Village labels and icons (levels 0, 1, 2).
+const _levelKeys = ['district', 'tehsil', 'village'];
+String levelName(int? level) => level == null || level < 0 || level > 2 ? '' : _levelKeys[level].tr;
+IconData areaIcon(int? level) => switch (level) { 0 => Icons.account_balance_outlined, 1 => Icons.map_outlined, _ => Icons.home_work_outlined };

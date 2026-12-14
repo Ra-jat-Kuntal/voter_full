@@ -3,6 +3,15 @@ import 'package:get/get.dart';
 /// English / Hindi strings. Use `'key'.tr`.
 class Strings extends Translations {
   static const en = {
+    'added': 'Added', 'already_existed': 'already existed', 'search_tehsil': 'Search tehsil',
+    'district': 'District', 'tehsil': 'Tehsil', 'districts': 'Districts', 'tehsils': 'Tehsils',
+    'add_districts': 'Add districts', 'add_tehsils': 'Add tehsils', 'add_villages': 'Add villages', 'rename': 'Rename',
+    'village_directory': 'Village directory', 'call_history': 'Call history', 'delayed': 'Delayed tasks',
+    'ask_reason': 'Ask reason', 'give_reason': 'Give reason', 'send_notice': 'Send WhatsApp notice',
+    'edit_profile': 'Edit profile', 'pradhan': 'Pradhan', 'population': 'Population', 'pincode': 'PIN code',
+    'authority': 'Official', 'no_children_tehsil': 'No tehsils yet. Add the tehsils of this district.',
+    'no_children_village': 'No villages yet. Add the villages of this tehsil.', 'no_districts': 'No districts yet.',
+    'delete_area_q': 'Delete this area?', 'pending_follow_ups': 'Pending follow-ups',
     'app': 'Voter CRM', 'signin': 'Sign in', 'signout': 'Sign out', 'login_hint': 'Email or mobile', 'password': 'Password',
     'server': 'Server address', 'welcome': 'Welcome back', 'welcome_sub': 'Sign in to manage your area',
     'home': 'Home', 'contacts': 'Contacts', 'complaints': 'Complaints', 'calendar': 'Calendar', 'more': 'More', 'tasks': 'My tasks',
@@ -29,6 +38,15 @@ class Strings extends Translations {
     'add_member': 'Add member', 'role': 'Role', 'area': 'Area', 'mark_all_read': 'Mark all read', 'profile': 'Village profile',
   };
   static const hi = {
+    'added': 'जोड़े गए', 'already_existed': 'पहले से थे', 'search_tehsil': 'तहसील खोजें',
+    'district': 'जिला', 'tehsil': 'तहसील', 'districts': 'जिले', 'tehsils': 'तहसीलें',
+    'add_districts': 'जिले जोड़ें', 'add_tehsils': 'तहसीलें जोड़ें', 'add_villages': 'गाँव जोड़ें', 'rename': 'नाम बदलें',
+    'village_directory': 'गाँव निर्देशिका', 'call_history': 'कॉल इतिहास', 'delayed': 'देरी वाले कार्य',
+    'ask_reason': 'कारण पूछें', 'give_reason': 'कारण बताएं', 'send_notice': 'व्हाट्सऐप सूचना भेजें',
+    'edit_profile': 'प्रोफ़ाइल बदलें', 'pradhan': 'प्रधान', 'population': 'जनसंख्या', 'pincode': 'पिन कोड',
+    'authority': 'अधिकारी', 'no_children_tehsil': 'अभी कोई तहसील नहीं। इस जिले की तहसीलें जोड़ें।',
+    'no_children_village': 'अभी कोई गाँव नहीं। इस तहसील के गाँव जोड़ें।', 'no_districts': 'अभी कोई जिला नहीं।',
+    'delete_area_q': 'यह क्षेत्र हटाएं?', 'pending_follow_ups': 'लंबित फॉलो-अप',
     'app': 'वोटर CRM', 'signin': 'साइन इन', 'signout': 'साइन आउट', 'login_hint': 'ईमेल या मोबाइल', 'password': 'पासवर्ड',
     'server': 'सर्वर पता', 'welcome': 'फिर से स्वागत है', 'welcome_sub': 'अपने क्षेत्र को संभालने के लिए साइन इन करें',
     'home': 'होम', 'contacts': 'संपर्क', 'complaints': 'शिकायतें', 'calendar': 'कैलेंडर', 'more': 'और', 'tasks': 'मेरे कार्य',
