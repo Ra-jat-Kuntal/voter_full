@@ -102,9 +102,9 @@ class ComplaintDetail extends StatelessWidget {
   Future<void> _followUp(BuildContext context, VoidCallback reload) async {
     final body = TextEditingController();
     DateTime? next;
-    final ok = await Get.bottomSheet<bool>(StatefulBuilder(builder: (context, set) => Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final ok = await showSheet<bool>(StatefulBuilder(builder: (context, set) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('add_follow_up'.tr, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         TextField(controller: body, maxLines: 3, autofocus: true, decoration: InputDecoration(hintText: 'notes'.tr)),
@@ -113,8 +113,8 @@ class ComplaintDetail extends StatelessWidget {
             onTap: () async { final d = await pickDateTime(context); if (d != null) set(() => next = d); }),
         const SizedBox(height: 16),
         FilledButton(onPressed: () => Get.back(result: true), child: Text('save'.tr)),
-      ]),
-    )), isScrollControlled: true);
+      ])),
+    )));
     if (ok == true && body.text.trim().isNotEmpty) {
       await guard(() => Api.i.post('/complaints/$id/updates', {'body': body.text.trim(), 'next_follow_up_at': next?.toUtc().toIso8601String()}));
       reload();
@@ -137,7 +137,7 @@ class ComplaintDetail extends StatelessWidget {
   Future<void> _escalate(VoidCallback reload) async {
     final list = await guard(() => Api.i.get('/authorities'));
     if (list == null) return;
-    final a = await Get.bottomSheet<Map>(SizedBox(height: 460, child: ListView(children: [
+    final a = await showSheet<Map>(SizedBox(height: 460, child: ListView(children: [
       for (final x in list) ListTile(leading: CircleAvatar(child: Text(x['designation'].toString().substring(0, 2))), title: Text(x['name']),
           subtitle: Text([x['designation'], x['department']].whereType<String>().join(' · ')), onTap: () => Get.back(result: x)),
     ])));
@@ -240,7 +240,7 @@ class _ComplaintFormState extends State<ComplaintForm> {
   Future<void> _pickContact() async {
     final ctl = TextEditingController();
     List rows = [];
-    final r = await Get.bottomSheet<Map>(StatefulBuilder(builder: (context, set) => SizedBox(
+    final r = await showSheet<Map>(StatefulBuilder(builder: (context, set) => SizedBox(
       height: MediaQuery.of(context).size.height * .75,
       child: Column(children: [
         SearchBox(hint: 'search'.tr, controller: ctl, onChanged: (q) async {
@@ -252,7 +252,7 @@ class _ComplaintFormState extends State<ComplaintForm> {
               onTap: () => Get.back(result: c)),
         ])),
       ]),
-    )), isScrollControlled: true);
+    )));
     if (r != null) setState(() => _contact = r);
   }
 
@@ -294,7 +294,7 @@ class _ComplaintFormState extends State<ComplaintForm> {
               onTap: () async {
                 final list = await guard(() => Api.i.get('/authorities'));
                 if (list == null) return;
-                final a = await Get.bottomSheet<Map>(SizedBox(height: 460, child: ListView(children: [
+                final a = await showSheet<Map>(SizedBox(height: 460, child: ListView(children: [
                   for (final x in list) ListTile(title: Text(x['name']), subtitle: Text([x['designation'], x['department']].whereType<String>().join(' · ')),
                       onTap: () => Get.back(result: x)),
                 ])));
