@@ -6,8 +6,8 @@ import 'theme.dart';
 import 'widgets.dart';
 
 /// Bottom sheet that searches areas in the caller's scope. Levels: 0 district, 1 tehsil, 2 village.
-Future<Map?> pickArea({int? level = 2, String? title}) => Get.bottomSheet<Map>(
-      _AreaPicker(level: level, title: title ?? 'village'.tr), isScrollControlled: true);
+Future<Map?> pickArea({int? level = 2, String? title}) => showSheet<Map>(
+      _AreaPicker(level: level, title: title ?? 'village'.tr));
 
 class _AreaPicker extends StatefulWidget {
   final int? level;
@@ -53,7 +53,7 @@ class _AreaPickerState extends State<_AreaPicker> {
 Future<Map?> pickUser({String role = 'employee'}) async {
   final users = await guard(() => Api.i.get('/users', {'role': role}));
   if (users == null) return null;
-  return Get.bottomSheet<Map>(
+  return showSheet<Map>(
     SizedBox(
       height: 420,
       child: ListView(children: [

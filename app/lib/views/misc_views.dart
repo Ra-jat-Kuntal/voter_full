@@ -312,8 +312,8 @@ class _VillageProfileState extends State<VillageProfile> {
 
 Future<bool> _editProfile(int id, Map prof) async {
   final c = {for (final k in ['pradhan', 'population', 'pincode', 'notes']) k: TextEditingController(text: prof[k]?.toString() ?? '')};
-  final ok = await Get.bottomSheet<bool>(Builder(builder: (context) => Padding(
-    padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+  final ok = await showSheet<bool>(Builder(builder: (context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
     child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('edit_profile'.tr, style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 12),
@@ -322,7 +322,7 @@ Future<bool> _editProfile(int id, Map prof) async {
           decoration: InputDecoration(labelText: k.tr))),
       FilledButton(onPressed: () => Get.back(result: true), child: Text('save'.tr)),
     ])),
-  )), isScrollControlled: true);
+  )));
   if (ok != true) return false;
   final meta = {for (final e in c.entries) e.key: e.key == 'population' ? int.tryParse(e.value.text) : (e.value.text.trim().isEmpty ? null : e.value.text.trim())};
   return await guard(() => Api.i.patch('/areas/$id', {'meta': meta})) != null;
@@ -404,9 +404,9 @@ class _DirectoryViewState extends State<DirectoryView> {
   Future<void> _add() async {
     final name = TextEditingController(), dept = TextEditingController(), phone = TextEditingController();
     String des = 'DM';
-    final ok = await Get.bottomSheet<bool>(StatefulBuilder(builder: (context, set) => Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final ok = await showSheet<bool>(StatefulBuilder(builder: (context, set) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         DropdownButtonFormField<String>(initialValue: des, decoration: const InputDecoration(labelText: 'Designation'),
             items: [for (final d in ['CM', 'Minister', 'MP', 'MLA', 'DM', 'ADM', 'SDM', 'SSP', 'SP', 'CO', 'CEO', 'BDO', 'Tehsildar', 'Other']) DropdownMenuItem(value: d, child: Text(d))],
             onChanged: (v) => set(() => des = v!)),
@@ -418,8 +418,8 @@ class _DirectoryViewState extends State<DirectoryView> {
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'mobile'.tr)),
         const SizedBox(height: 16),
         FilledButton(onPressed: () => Get.back(result: true), child: Text('save'.tr)),
-      ]),
-    )), isScrollControlled: true);
+      ])),
+    )));
     if (ok == true) {
       await guard(() => Api.i.post('/authorities', {'designation': des, 'name': name.text.trim(), 'department': dept.text.trim().isEmpty ? null : dept.text.trim(),
             'phone': phone.text.trim().isEmpty ? null : phone.text.trim(), 'verified': true}));
@@ -480,8 +480,8 @@ class _TeamViewState extends State<TeamView> {
     final name = TextEditingController(), email = TextEditingController(), phone = TextEditingController(), pw = TextEditingController();
     String role = 'employee';
     Map? area;
-    final ok = await Get.bottomSheet<bool>(StatefulBuilder(builder: (context, set) => Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
+    final ok = await showSheet<bool>(StatefulBuilder(builder: (context, set) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('add_member'.tr, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
@@ -502,7 +502,7 @@ class _TeamViewState extends State<TeamView> {
         const SizedBox(height: 16),
         FilledButton(onPressed: () => Get.back(result: true), child: Text('save'.tr)),
       ])),
-    )), isScrollControlled: true);
+    )));
     if (ok != true || area == null) return;
     final r = await guard(() => Api.i.post('/users', {
           'name': name.text.trim(), 'email': email.text.trim().isEmpty ? null : email.text.trim(), 'phone': phone.text.trim().isEmpty ? null : phone.text.trim(),

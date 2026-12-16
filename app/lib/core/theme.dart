@@ -82,6 +82,7 @@ extension PaletteX on BuildContext {
 
 ThemeData buildTheme(Brightness b) {
   final p = b == Brightness.light ? Palette.light : Palette.dark;
+  final sheet = Color.alphaBlend(p.glass, p.background.last); // solid, so sheets and dialogs never show the page through
   final scheme = ColorScheme.fromSeed(seedColor: p.lime, brightness: b).copyWith(
     primary: p.ink, onPrimary: p.onInk, secondary: p.lime, surface: p.background.last, onSurface: p.text, error: p.coral,
   );
@@ -112,9 +113,10 @@ ThemeData buildTheme(Brightness b) {
       minimumSize: const Size(48, 46), shape: const StadiumBorder(),
     )),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: p.text)),
-    bottomSheetTheme: BottomSheetThemeData(backgroundColor: p.background.last, showDragHandle: true,
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: sheet, modalBackgroundColor: sheet, surfaceTintColor: Colors.transparent,
+      showDragHandle: true, dragHandleColor: p.muted,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28)))),
-    dialogTheme: DialogThemeData(backgroundColor: p.background.last, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
+    dialogTheme: DialogThemeData(backgroundColor: sheet, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
     snackBarTheme: SnackBarThemeData(backgroundColor: p.ink, contentTextStyle: TextStyle(color: p.onInk), behavior: SnackBarBehavior.floating,
       shape: const StadiumBorder()),
     dividerTheme: DividerThemeData(color: p.track, space: 1),

@@ -454,3 +454,30 @@ class _LoaderState<T> extends State<Loader<T>> {
 
 /// Bottom padding so content clears the floating nav.
 const navClearance = 120.0;
+
+/// Solid surface for sheets and dialogs: the frosted card colour laid over the
+/// page colour, so nothing behind it shows through in light or dark mode.
+Color sheetColor(Palette p) => Color.alphaBlend(p.glass, p.background.last); // same as the theme's sheet colour
+
+/// Opens a modal bottom sheet on a solid surface. Use this instead of
+/// Get.bottomSheet, whose default background is transparent.
+///
+/// GetX already lifts the sheet above the keyboard, so sheet content must not
+/// pad for MediaQuery.viewInsets again; it should scroll instead. The sheet is
+/// capped below the status bar, and a fixed-height child is shrunk to fit.
+Future<T?> showSheet<T>(Widget child) => Get.bottomSheet<T>(
+      Builder(builder: (context) {
+        final mq = MediaQuery.of(context);
+        // Room left above the keyboard and below the status bar, less the drag
+        // handle the sheet draws above this content.
+        final maxH = math.max(0.0, mq.size.height - mq.viewInsets.bottom - mq.padding.top - 12 - kMinInteractiveDimension);
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: MediaQuery.removePadding(context: context, removeTop: true, child: SafeArea(top: false, child: child)),
+        );
+      }),
+      backgroundColor: sheetColor(Get.context!.pal),
+      isScrollControlled: true,
+      ignoreSafeArea: false,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    );

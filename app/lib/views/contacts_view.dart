@@ -78,7 +78,7 @@ class _ContactsViewState extends State<ContactsView> {
   }
 
   Future<void> _openFilters() async {
-    final r = await Get.bottomSheet<Map<String, dynamic>>(FilterSheet(initial: _f), isScrollControlled: true);
+    final r = await showSheet<Map<String, dynamic>>(FilterSheet(initial: _f));
     if (r != null) { _f = r; _reload(); }
   }
 
@@ -86,7 +86,7 @@ class _ContactsViewState extends State<ContactsView> {
     if (v == 'lists') {
       final lists = await guard(() => Api.i.get('/filters'));
       if (lists == null) return;
-      final pick = await Get.bottomSheet<Map>(SizedBox(height: 380, child: ListView(children: [
+      final pick = await showSheet<Map>(SizedBox(height: 380, child: ListView(children: [
         if (lists.isEmpty) const Empty(),
         for (final l in lists) ListTile(leading: const Icon(Icons.bookmark_outline_rounded), title: Text(l['name']),
             subtitle: l['shared'] == true ? Text(l['owner']) : null, onTap: () => Get.back(result: l)),
@@ -226,7 +226,7 @@ Future<void> callContact(Map c, {int? complaintId}) async {
   final started = DateTime.now();
   await launchUrl(Uri(scheme: 'tel', path: c['mobile']));
   await Future.delayed(const Duration(seconds: 1));
-  await Get.bottomSheet(_CallLog(contact: c, started: started, complaintId: complaintId), isScrollControlled: true);
+  await showSheet(_CallLog(contact: c, started: started, complaintId: complaintId));
 }
 
 class _CallLog extends StatefulWidget {
@@ -245,8 +245,8 @@ class _CallLogState extends State<_CallLog> {
   DateTime? _follow;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${'log_call'.tr} · ${widget.contact['name']}', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
@@ -274,7 +274,7 @@ class _CallLogState extends State<_CallLog> {
             },
             child: Text('save'.tr),
           ),
-        ]),
+        ])),
       );
 }
 
@@ -309,7 +309,7 @@ class _FilterSheetState extends State<FilterSheet> {
   @override
   Widget build(BuildContext context) => SizedBox(
         height: MediaQuery.of(context).size.height * .82,
-        child: ListView(padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
           Text('filters'.tr, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 16),
           PickerField(label: 'area'.tr, value: _areaName, onTap: () async {
