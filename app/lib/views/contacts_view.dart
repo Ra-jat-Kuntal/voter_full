@@ -108,13 +108,14 @@ class _ContactsViewState extends State<ContactsView> {
     } else if (v == 'import') {
       final file = await FilePickerHelper.pick(['csv', 'xlsx']);
       if (file == null) return;
-      final village = await pickArea(title: 'Default village (optional)');
+      final village = await pickArea(title: 'Village for rows with no address (optional)');
       toast('Importing…');
       final r = await guard(() => Api.i.upload('/contacts/import', file.$1, file.$2, fields: {if (village != null) 'village_id': '${village['id']}'}));
       if (r != null) {
         await Get.dialog(AlertDialog(
           title: Text('import'.tr),
-          content: SingleChildScrollView(child: Text('Added ${r['inserted']}, updated ${r['updated']}, errors ${(r['errors'] as List).length}\n\n'
+          content: SingleChildScrollView(child: Text('Added ${r['inserted']}, updated ${r['updated']}, errors ${(r['errors'] as List).length}'
+              '${(r['areas_created'] ?? 0) > 0 ? '\nNew tehsils/villages created: ${r['areas_created']}' : ''}\n\n'
               '${(r['errors'] as List).take(30).map((e) => 'Row ${e['row']}: ${e['message']}').join('\n')}')),
           actions: [FilledButton(onPressed: Get.back, child: const Text('OK'))],
         ));

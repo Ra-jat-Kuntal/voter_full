@@ -305,16 +305,23 @@ test('same-name villages: import needs district and tehsil; export and filters c
   const up = (csv: string) => app.inject({ method: 'POST', url: '/api/contacts/import',
     payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="l.csv"\r\nContent-Type: text/csv\r\n\r\n${csv}\r\n--${boundary}--\r\n`,
     headers: { authorization: `Bearer ${tok.super}`, 'content-type': `multipart/form-data; boundary=${boundary}` } });
+  const one = async (vno: string) => (await call('super', 'GET', `/api/contacts?q=${vno}&limit=1`)).body.rows[0];
   const r = (await up('name,district,tehsil,village,voter no\n' +
     'Only Village,,,Rampur,RP/1\n' +           // two Rampurs: refused
     'Aliganj Voter,Etah,Aliganj,Rampur,RP/2\n' +
     'Jalesar Voter,etah,JALESAR,rampur,RP/3\n' + // case does not matter
     'Tehsil Only,,Jalesar,Rampur,RP/4\n' +      // tehsil alone is enough here
-    'Wrong Tehsil,Etah,Kasganj,Rampur,RP/5\n')).json();
-  assert.equal(r.inserted, 3);
-  assert.deepEqual(r.errors.map((e: any) => e.row), [2, 6]);
+    'New Places,Etah,Kasganj,Rampur,RP/5\n' +   // tehsil and village not there yet: created
+    'Same New,ETAH,kasganj,RAMPUR,RP/6\n' +     // same new village again: created once
+    'Typo District,Etaah,Aliganj,Rampur,RP/7\n')).json();
+  assert.equal(r.inserted, 5);
+  assert.equal(r.areas_created, 2);
+  assert.deepEqual(r.errors.map((e: any) => e.row), [2, 8]);
+  assert.match(r.errors[1].message, /District "Etaah" not found/);
+  const kas = (await one('RP/6'));
+  assert.deepEqual([kas.district, kas.tehsil, kas.village], ['Etah', 'Kasganj', 'Rampur']);
+  assert.equal((await one('RP/5')).village_id, kas.village_id);
   assert.match(r.errors[0].message, /more than one village/);
-  const one = async (vno: string) => (await call('super', 'GET', `/api/contacts?q=${vno}&limit=1`)).body.rows[0];
   assert.equal((await one('RP/2')).village_id, v1.id);
   assert.equal((await one('RP/3')).village_id, v2.id);
   assert.deepEqual([(await one('RP/4')).district, (await one('RP/4')).tehsil, (await one('RP/4')).village], ['Etah', 'Jalesar', 'Rampur']);
@@ -322,6 +329,18 @@ test('same-name villages: import needs district and tehsil; export and filters c
   // several areas at once, at any level
   const both = (await call('super', 'GET', `/api/contacts?area_ids=${v1.id},${jal.id}&limit=10`)).body;
   assert.equal(both.total, 3);
+  // An admin's import creates places inside their district only; a missing district column means their own.
+  const upAs = (who: string, csv: string) => app.inject({ method: 'POST', url: '/api/contacts/import',
+    payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="l.csv"\r\nContent-Type: text/csv\r\n\r\n${csv}\r\n--${boundary}--\r\n`,
+    headers: { authorization: `Bearer ${tok[who]}`, 'content-type': `multipart/form-data; boundary=${boundary}` } });
+  const a = (await upAs('admin', 'name,district,tehsil,village,voter no\n' +
+    'Own District,,Shikarpur,Naya Gaon,RP/10\n' +
+    'Other District,Etah,Aliganj,Naya Gaon,RP/11\n')).json();
+  assert.equal(a.inserted, 1);
+  assert.equal(a.areas_created, 2); // Shikarpur tehsil is new in the demo data
+  assert.match(a.errors[0].message, /outside your area/);
+  const ng = await one('RP/10');
+  assert.deepEqual([ng.district, ng.tehsil, ng.village], ['Bulandshahr', 'Shikarpur', 'Naya Gaon']);
   assert.equal((await call('super', 'GET', `/api/contacts?area_ids=${v1.id}&limit=10`)).body.total, 1);
 
   const ex = await app.inject({ method: 'GET', url: `/api/contacts/export?area_ids=${etah.id}`, headers: { authorization: `Bearer ${tok.super}` } });
@@ -331,7 +350,7 @@ test('same-name villages: import needs district and tehsil; export and filters c
   // the exported file imports back unchanged
   const again = (await up(ex.body.replace(/^\uFEFF/, ''))).json();
   assert.equal(again.errors.length, 0);
-  assert.equal(again.updated, 3);
+  assert.equal(again.updated, 5);
 });
 
 test('team: details and edit; deletes work when the app sends an empty JSON body', async () => {
