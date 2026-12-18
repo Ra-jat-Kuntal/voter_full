@@ -333,3 +333,30 @@ test('same-name villages: import needs district and tehsil; export and filters c
   assert.equal(again.errors.length, 0);
   assert.equal(again.updated, 3);
 });
+
+test('team: details and edit; deletes work when the app sends an empty JSON body', async () => {
+  const t = (await call('admin', 'GET', '/api/areas/search?q=Sikandrabad&level=1')).body[0];
+  const u = (await call('admin', 'POST', '/api/users', { name: 'Meena Devi', phone: '9876500077', password: 'Password1', role: 'employee', scope_area_id: t.id })).body;
+  const d = (await call('admin', 'GET', `/api/users/${u.id}`)).body;
+  assert.equal(d.phone, '9876500077');
+  assert.match(d.scope_path, /Bulandshahr \/ Sikandrabad/);
+  assert.equal(d.stats.open_tasks, 0);
+  assert.equal((await call('mathura', 'GET', `/api/users/${u.id}`)).status, 403); // outside their area
+  const e = await call('admin', 'PATCH', `/api/users/${u.id}`, { name: 'Meena Kumari', email: 'meena@example.com', phone: '9876500078' });
+  assert.equal(e.status, 200, JSON.stringify(e.body));
+  assert.deepEqual([e.body.name, e.body.email, e.body.phone], ['Meena Kumari', 'meena@example.com', '9876500078']);
+  assert.equal((await call('admin', 'PATCH', `/api/users/${u.id}`, { email: null, phone: null })).status, 400); // needs one
+  assert.equal((await call('admin', 'PATCH', `/api/users/${u.id}`, { phone: '9876500012' })).status, 409);    // Kiran's number
+  assert.equal((await call('admin', 'PATCH', `/api/users/${u.id}`, { role: 'admin' })).status, 403);
+  assert.equal((await call('super', 'PATCH', `/api/users/${u.id}`, { role: 'admin' })).body.role, 'admin');
+  assert.equal((await call(null, 'POST', '/api/auth/login', { login: 'meena@example.com', password: 'Password1' })).status, 200);
+
+  // The app sends content-type: application/json with no body on DELETE.
+  const del = (url: string) => app.inject({ method: 'DELETE', url, headers: { authorization: `Bearer ${tok.super}`, 'content-type': 'application/json' } });
+  const v = (await call('super', 'GET', '/api/areas/search?q=Kakor&level=2')).body[0];
+  const c = (await call('super', 'POST', '/api/contacts', { village_id: v.id, name: 'To Delete' })).body;
+  assert.equal((await del(`/api/contacts/${c.id}`)).statusCode, 200);
+  const etah = (await call('super', 'GET', '/api/areas')).body.find((a: any) => a.name === 'Etah');
+  const spare = (await call('super', 'POST', '/api/areas/bulk', { parent_id: etah.id, names: ['Spare Tehsil'] })).body.areas[0];
+  assert.equal((await del(`/api/areas/${spare.id}`)).statusCode, 200);
+});

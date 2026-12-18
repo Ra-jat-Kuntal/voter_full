@@ -522,7 +522,9 @@ class _TeamViewState extends State<TeamView> {
         load: () async => await Api.i.get('/users'),
         builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
           for (final u in rows)
-            Glass(margin: const EdgeInsets.only(bottom: 10), radius: 22, child: Row(children: [
+            Glass(margin: const EdgeInsets.only(bottom: 10), radius: 22,
+                onTap: () async { await Get.to(() => MemberDetail(id: u['id']), preventDuplicates: false); reload(); },
+                child: Row(children: [
               Avatar(u['name'], size: 40),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -535,6 +537,152 @@ class _TeamViewState extends State<TeamView> {
             ])),
         ]),
       ),
+    );
+  }
+}
+
+/// A team member's full details, workload and edit actions.
+class MemberDetail extends StatefulWidget {
+  final int id;
+  const MemberDetail({super.key, required this.id});
+  @override
+  State<MemberDetail> createState() => _MemberDetailState();
+}
+
+class _MemberDetailState extends State<MemberDetail> {
+  Key _k = UniqueKey();
+  void _reload() => setState(() => _k = UniqueKey());
+
+  Future<void> _edit(Map u) async {
+    final s = Session.to;
+    final name = TextEditingController(text: u['name']), email = TextEditingController(text: u['email'] ?? ''),
+        phone = TextEditingController(text: u['phone'] ?? '');
+    String role = u['role'];
+    bool canExport = u['can_export'] == true;
+    Map? area = u['scope_area_id'] == null ? null : {'id': u['scope_area_id'], 'name': u['scope_name']};
+    final isSelf = u['id'] == s.user.value?['id'];
+    final isSuperTarget = u['role'] == 'super_admin';
+    final ok = await showSheet<bool>(StatefulBuilder(builder: (context, set) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('edit_member'.tr, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        if (s.isSuper && !isSuperTarget && !isSelf) ...[
+          SegmentedButton<String>(segments: const [ButtonSegment(value: 'admin', label: Text('Admin')), ButtonSegment(value: 'employee', label: Text('Employee'))],
+              selected: {role}, onSelectionChanged: (v) => set(() => role = v.first)),
+          const SizedBox(height: 10),
+        ],
+        TextField(controller: name, decoration: InputDecoration(labelText: 'name'.tr)),
+        const SizedBox(height: 10),
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: 'email'.tr)),
+        const SizedBox(height: 10),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'mobile'.tr)),
+        if (!isSuperTarget && !isSelf) ...[
+          const SizedBox(height: 10),
+          PickerField(label: 'area'.tr, value: area?['name'], onTap: () async {
+            final a = await pickArea(level: null, title: 'area'.tr);
+            if (a != null) set(() => area = a);
+          }),
+        ],
+        if (s.isSuper && !isSuperTarget)
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text('can_export'.tr), value: canExport, onChanged: (v) => set(() => canExport = v)),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: () => Get.back(result: true), child: Text('save'.tr)),
+      ])),
+    )));
+    if (ok != true) return;
+    String? orNull(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+    final body = <String, dynamic>{
+      'name': name.text.trim(), 'email': orNull(email), 'phone': orNull(phone),
+      if (!isSuperTarget && area != null && area!['id'] != u['scope_area_id']) 'scope_area_id': area!['id'],
+      if (s.isSuper && !isSuperTarget && !isSelf && role != u['role']) 'role': role,
+      if (s.isSuper && !isSuperTarget && canExport != (u['can_export'] == true)) 'can_export': canExport,
+    };
+    if (await guard(() => Api.i.patch('/users/${u['id']}', body)) != null) { toast('Saved'); _reload(); }
+  }
+
+  Future<void> _resetPassword(Map u) async {
+    final c = TextEditingController();
+    final ok = await Get.dialog<bool>(AlertDialog(
+      title: Text('reset_password'.tr),
+      content: TextField(controller: c, autofocus: true, decoration: InputDecoration(labelText: 'new_password'.tr)),
+      actions: [TextButton(onPressed: () => Get.back(result: false), child: Text('cancel'.tr)), FilledButton(onPressed: () => Get.back(result: true), child: Text('save'.tr))],
+    ));
+    if (ok != true) return;
+    if (c.text.length < 8) { toast('new_password'.tr); return; }
+    if (await guard(() => Api.i.patch('/users/${u['id']}', {'password': c.text})) != null) toast('Saved');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final s = Session.to;
+    return Loader<Map>(
+      key: _k,
+      load: () async => Map.from(await Api.i.get('/users/${widget.id}')),
+      builder: (context, u, reload) {
+        final isSuperTarget = u['role'] == 'super_admin';
+        final isSelf = u['id'] == s.user.value?['id'];
+        final st = Map.from(u['stats'] ?? {});
+        Widget row(String k, String? v) => v == null || v.isEmpty
+            ? const SizedBox.shrink()
+            : Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 120, child: Text(k.tr, style: TextStyle(color: p.muted))),
+                Expanded(child: Text(v)),
+              ]));
+        return AppPage(
+          title: u['name'],
+          action: s.isSuper || !isSuperTarget ? RoundButton(icon: Icons.edit_outlined, tooltip: 'edit'.tr, onTap: () => _edit(u)) : null,
+          body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+            Glass(child: Row(children: [
+              Avatar(u['name'], size: 56),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(u['name'], style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  Tag((u['role'] as String).replaceAll('_', ' ')),
+                  Tag(u['active'] == true ? 'active'.tr : 'disabled'.tr, outline: true, color: u['active'] == true ? null : p.coral),
+                ]),
+              ])),
+              if (u['phone'] != null)
+                RoundButton(icon: Icons.call_outlined, tooltip: 'call'.tr, onTap: () => launchUrl(Uri(scheme: 'tel', path: u['phone']))),
+            ])),
+            const SizedBox(height: 12),
+            Glass(child: Column(children: [
+              row('email', u['email']),
+              row('mobile', u['phone']),
+              row('area', u['scope_path']),
+              if (!isSuperTarget) row('can_export', u['can_export'] == true ? 'yes'.tr : 'no'.tr),
+              row('added_by', u['created_by_name']),
+              row('joined', fmtDate(u['created_at'])),
+            ])),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.5,
+              children: [
+                MetricCard(label: 'open_tasks'.tr, value: st['open_tasks'],
+                    badge: (st['overdue_tasks'] ?? 0) > 0 ? '${st['overdue_tasks']} ${'overdue'.tr}' : null, badgeColor: p.coral),
+                MetricCard(label: 'done_tasks'.tr, value: st['done_tasks']),
+                MetricCard(label: 'open_complaints'.tr, value: st['open_complaints']),
+                MetricCard(label: 'calls_30d'.tr, value: st['calls_30d']),
+                MetricCard(label: 'contacts_added'.tr, value: st['contacts_added']),
+              ],
+            ),
+            if (!isSuperTarget && !isSelf) ...[
+              const SizedBox(height: 12),
+              Glass(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Column(children: [
+                SwitchListTile(
+                  title: Text('active'.tr), value: u['active'] == true,
+                  onChanged: (v) async { if (await guard(() => Api.i.patch('/users/${u['id']}', {'active': v})) != null) _reload(); },
+                ),
+                ListTile(leading: const Icon(Icons.lock_reset_rounded), title: Text('reset_password'.tr), onTap: () => _resetPassword(u)),
+              ])),
+            ],
+          ]),
+        );
+      },
     );
   }
 }

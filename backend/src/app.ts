@@ -25,6 +25,12 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   await app.register(cors, { origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(','), credentials: false });
   await app.register(jwt, { secret: config.jwtSecret });
   await app.register(multipart);
+  // Accept an empty JSON body (some clients send content-type: application/json on DELETE).
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+    if (body === '' || body === undefined) return done(null, undefined);
+    try { done(null, JSON.parse(body as string)); } catch (e: any) { e.statusCode = 400; done(e, undefined); }
+  });
 
   app.setErrorHandler((err: any, req, rep) => {
     if (err instanceof HttpError) return rep.code(err.status).send({ error: err.message, details: err.details });

@@ -61,7 +61,8 @@ class Api {
   Future<dynamic> post(String path, [Object? body]) => _send(() => _client.post(uri(path), headers: _headers, body: jsonEncode(body ?? {})));
   Future<dynamic> patch(String path, Object body) => _send(() => _client.patch(uri(path), headers: _headers, body: jsonEncode(body)));
   Future<dynamic> put(String path, Object body) => _send(() => _client.put(uri(path), headers: _headers, body: jsonEncode(body)));
-  Future<dynamic> delete(String path) => _send(() => _client.delete(uri(path), headers: _headers));
+  // No body, so no content-type: the server rejects an empty JSON body.
+  Future<dynamic> delete(String path) => _send(() => _client.delete(uri(path), headers: {..._headers}..remove('content-type')));
 
   Future<dynamic> upload(String path, Uint8List bytes, String filename, {Map<String, String> fields = const {}}) async {
     final req = http.MultipartRequest('POST', uri(path))
