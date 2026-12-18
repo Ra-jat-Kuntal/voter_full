@@ -36,6 +36,10 @@ class Strings extends Translations {
     'assigned': 'Assigned', 'follow_ups': 'Follow-ups', 'missed': 'Missed', 'log_call': 'Log call', 'outcome': 'Outcome',
     'duration': 'Duration (min)', 'retry': 'Retry', 'add_areas': 'Add areas', 'one_per_line': 'One name per line',
     'add_member': 'Add member', 'role': 'Role', 'area': 'Area', 'mark_all_read': 'Mark all read', 'profile': 'Village profile',
+    'edit_member': 'Edit member', 'open_tasks': 'Open tasks', 'done_tasks': 'Tasks done', 'open_complaints': 'Open complaints',
+    'calls_30d': 'Calls (30 days)', 'contacts_added': 'Contacts added', 'can_export': 'Can export contacts', 'added_by': 'Added by',
+    'reset_password': 'Reset password', 'new_password': 'New password (8+ characters)', 'email': 'Email', 'joined': 'Joined',
+    'disabled': 'Disabled', 'yes': 'Yes', 'no': 'No',
   };
   static const hi = {
     'added': 'जोड़े गए', 'already_existed': 'पहले से थे', 'search_tehsil': 'तहसील खोजें',
@@ -71,6 +75,10 @@ class Strings extends Translations {
     'assigned': 'सौंपे गए', 'follow_ups': 'फॉलो-अप', 'missed': 'छूटे', 'log_call': 'कॉल दर्ज करें', 'outcome': 'परिणाम',
     'duration': 'अवधि (मिनट)', 'retry': 'फिर कोशिश करें', 'add_areas': 'क्षेत्र जोड़ें', 'one_per_line': 'प्रति पंक्ति एक नाम',
     'add_member': 'सदस्य जोड़ें', 'role': 'भूमिका', 'area': 'क्षेत्र', 'mark_all_read': 'सब पढ़ा हुआ', 'profile': 'गाँव प्रोफ़ाइल',
+    'edit_member': 'सदस्य संपादित करें', 'open_tasks': 'खुले कार्य', 'done_tasks': 'पूरे कार्य', 'open_complaints': 'खुली शिकायतें',
+    'calls_30d': 'कॉल (30 दिन)', 'contacts_added': 'जोड़े गए संपर्क', 'can_export': 'संपर्क निर्यात कर सकते हैं', 'added_by': 'जोड़ने वाले',
+    'reset_password': 'पासवर्ड रीसेट करें', 'new_password': 'नया पासवर्ड (8+ अक्षर)', 'email': 'ईमेल', 'joined': 'जुड़े',
+    'disabled': 'निष्क्रिय', 'yes': 'हाँ', 'no': 'नहीं',
   };
   @override
   Map<String, Map<String, String>> get keys => {'en_IN': en, 'hi_IN': hi};

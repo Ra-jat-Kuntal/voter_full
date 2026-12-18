@@ -291,3 +291,91 @@ test('follow-ups due filter and meeting notify', async () => {
   assert.equal(r.status, 200);
   assert.equal(r.body.whatsapp_configured, false);
 });
+
+test('same-name villages: import needs district and tehsil; export and filters carry the full address', async () => {
+  const etah = (await call('super', 'GET', '/api/areas')).body.find((a: any) => a.name === 'Etah');
+  const tehsils = (await call('super', 'POST', '/api/areas/bulk', { parent_id: etah.id, names: ['Aliganj', 'Jalesar'] })).body.areas;
+  const [ali, jal] = tehsils;
+  const v1 = (await call('super', 'POST', '/api/areas/bulk', { parent_id: ali.id, names: ['Rampur'] })).body.areas[0];
+  const v2 = (await call('super', 'POST', '/api/areas/bulk', { parent_id: jal.id, names: ['Rampur'] })).body.areas[0];
+  // search lists every district, not only the first 50
+  assert.equal((await call('super', 'GET', '/api/areas/search?level=0')).body.length, 75);
+
+  const boundary = '----y';
+  const up = (csv: string) => app.inject({ method: 'POST', url: '/api/contacts/import',
+    payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="l.csv"\r\nContent-Type: text/csv\r\n\r\n${csv}\r\n--${boundary}--\r\n`,
+    headers: { authorization: `Bearer ${tok.super}`, 'content-type': `multipart/form-data; boundary=${boundary}` } });
+  const one = async (vno: string) => (await call('super', 'GET', `/api/contacts?q=${vno}&limit=1`)).body.rows[0];
+  const r = (await up('name,district,tehsil,village,voter no\n' +
+    'Only Village,,,Rampur,RP/1\n' +           // two Rampurs: refused
+    'Aliganj Voter,Etah,Aliganj,Rampur,RP/2\n' +
+    'Jalesar Voter,etah,JALESAR,rampur,RP/3\n' + // case does not matter
+    'Tehsil Only,,Jalesar,Rampur,RP/4\n' +      // tehsil alone is enough here
+    'New Places,Etah,Kasganj,Rampur,RP/5\n' +   // tehsil and village not there yet: created
+    'Same New,ETAH,kasganj,RAMPUR,RP/6\n' +     // same new village again: created once
+    'Typo District,Etaah,Aliganj,Rampur,RP/7\n')).json();
+  assert.equal(r.inserted, 5);
+  assert.equal(r.areas_created, 2);
+  assert.deepEqual(r.errors.map((e: any) => e.row), [2, 8]);
+  assert.match(r.errors[1].message, /District "Etaah" not found/);
+  const kas = (await one('RP/6'));
+  assert.deepEqual([kas.district, kas.tehsil, kas.village], ['Etah', 'Kasganj', 'Rampur']);
+  assert.equal((await one('RP/5')).village_id, kas.village_id);
+  assert.match(r.errors[0].message, /more than one village/);
+  assert.equal((await one('RP/2')).village_id, v1.id);
+  assert.equal((await one('RP/3')).village_id, v2.id);
+  assert.deepEqual([(await one('RP/4')).district, (await one('RP/4')).tehsil, (await one('RP/4')).village], ['Etah', 'Jalesar', 'Rampur']);
+
+  // several areas at once, at any level
+  const both = (await call('super', 'GET', `/api/contacts?area_ids=${v1.id},${jal.id}&limit=10`)).body;
+  assert.equal(both.total, 3);
+  // An admin's import creates places inside their district only; a missing district column means their own.
+  const upAs = (who: string, csv: string) => app.inject({ method: 'POST', url: '/api/contacts/import',
+    payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="l.csv"\r\nContent-Type: text/csv\r\n\r\n${csv}\r\n--${boundary}--\r\n`,
+    headers: { authorization: `Bearer ${tok[who]}`, 'content-type': `multipart/form-data; boundary=${boundary}` } });
+  const a = (await upAs('admin', 'name,district,tehsil,village,voter no\n' +
+    'Own District,,Shikarpur,Naya Gaon,RP/10\n' +
+    'Other District,Etah,Aliganj,Naya Gaon,RP/11\n')).json();
+  assert.equal(a.inserted, 1);
+  assert.equal(a.areas_created, 2); // Shikarpur tehsil is new in the demo data
+  assert.match(a.errors[0].message, /outside your area/);
+  const ng = await one('RP/10');
+  assert.deepEqual([ng.district, ng.tehsil, ng.village], ['Bulandshahr', 'Shikarpur', 'Naya Gaon']);
+  assert.equal((await call('super', 'GET', `/api/contacts?area_ids=${v1.id}&limit=10`)).body.total, 1);
+
+  const ex = await app.inject({ method: 'GET', url: `/api/contacts/export?area_ids=${etah.id}`, headers: { authorization: `Bearer ${tok.super}` } });
+  const lines = ex.body.replace(/^\uFEFF/, '').trim().split('\n');
+  assert.match(lines[0], /,district,tehsil,village,/);
+  assert.ok(lines.some((l) => l.includes(',Etah,Aliganj,Rampur,')));
+  // the exported file imports back unchanged
+  const again = (await up(ex.body.replace(/^\uFEFF/, ''))).json();
+  assert.equal(again.errors.length, 0);
+  assert.equal(again.updated, 5);
+});
+
+test('team: details and edit; deletes work when the app sends an empty JSON body', async () => {
+  const t = (await call('admin', 'GET', '/api/areas/search?q=Sikandrabad&level=1')).body[0];
+  const u = (await call('admin', 'POST', '/api/users', { name: 'Meena Devi', phone: '9876500077', password: 'Password1', role: 'employee', scope_area_id: t.id })).body;
+  const d = (await call('admin', 'GET', `/api/users/${u.id}`)).body;
+  assert.equal(d.phone, '9876500077');
+  assert.match(d.scope_path, /Bulandshahr \/ Sikandrabad/);
+  assert.equal(d.stats.open_tasks, 0);
+  assert.equal((await call('mathura', 'GET', `/api/users/${u.id}`)).status, 403); // outside their area
+  const e = await call('admin', 'PATCH', `/api/users/${u.id}`, { name: 'Meena Kumari', email: 'meena@example.com', phone: '9876500078' });
+  assert.equal(e.status, 200, JSON.stringify(e.body));
+  assert.deepEqual([e.body.name, e.body.email, e.body.phone], ['Meena Kumari', 'meena@example.com', '9876500078']);
+  assert.equal((await call('admin', 'PATCH', `/api/users/${u.id}`, { email: null, phone: null })).status, 400); // needs one
+  assert.equal((await call('admin', 'PATCH', `/api/users/${u.id}`, { phone: '9876500012' })).status, 409);    // Kiran's number
+  assert.equal((await call('admin', 'PATCH', `/api/users/${u.id}`, { role: 'admin' })).status, 403);
+  assert.equal((await call('super', 'PATCH', `/api/users/${u.id}`, { role: 'admin' })).body.role, 'admin');
+  assert.equal((await call(null, 'POST', '/api/auth/login', { login: 'meena@example.com', password: 'Password1' })).status, 200);
+
+  // The app sends content-type: application/json with no body on DELETE.
+  const del = (url: string) => app.inject({ method: 'DELETE', url, headers: { authorization: `Bearer ${tok.super}`, 'content-type': 'application/json' } });
+  const v = (await call('super', 'GET', '/api/areas/search?q=Kakor&level=2')).body[0];
+  const c = (await call('super', 'POST', '/api/contacts', { village_id: v.id, name: 'To Delete' })).body;
+  assert.equal((await del(`/api/contacts/${c.id}`)).statusCode, 200);
+  const etah = (await call('super', 'GET', '/api/areas')).body.find((a: any) => a.name === 'Etah');
+  const spare = (await call('super', 'POST', '/api/areas/bulk', { parent_id: etah.id, names: ['Spare Tehsil'] })).body.areas[0];
+  assert.equal((await del(`/api/areas/${spare.id}`)).statusCode, 200);
+});

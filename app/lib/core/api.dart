@@ -46,7 +46,7 @@ class Api {
   Uri uri(String path, [Map<String, dynamic>? query]) {
     final q = <String, String>{};
     query?.forEach((k, v) {
-      if (v == null || v == '' || (v is List && v.isEmpty)) return;
+      if (k.startsWith('_') || v == null || v == '' || (v is List && v.isEmpty)) return; // _keys are UI-only
       q[k] = v is List ? v.join(',') : '$v';
     });
     return Uri.parse('$baseUrl/api$path').replace(queryParameters: q.isEmpty ? null : q);
@@ -61,7 +61,8 @@ class Api {
   Future<dynamic> post(String path, [Object? body]) => _send(() => _client.post(uri(path), headers: _headers, body: jsonEncode(body ?? {})));
   Future<dynamic> patch(String path, Object body) => _send(() => _client.patch(uri(path), headers: _headers, body: jsonEncode(body)));
   Future<dynamic> put(String path, Object body) => _send(() => _client.put(uri(path), headers: _headers, body: jsonEncode(body)));
-  Future<dynamic> delete(String path) => _send(() => _client.delete(uri(path), headers: _headers));
+  // No body, so no content-type: the server rejects an empty JSON body.
+  Future<dynamic> delete(String path) => _send(() => _client.delete(uri(path), headers: {..._headers}..remove('content-type')));
 
   Future<dynamic> upload(String path, Uint8List bytes, String filename, {Map<String, String> fields = const {}}) async {
     final req = http.MultipartRequest('POST', uri(path))

@@ -108,13 +108,14 @@ class _ContactsViewState extends State<ContactsView> {
     } else if (v == 'import') {
       final file = await FilePickerHelper.pick(['csv', 'xlsx']);
       if (file == null) return;
-      final village = await pickArea(title: 'Default village (optional)');
+      final village = await pickArea(title: 'Village for rows with no address (optional)');
       toast('Importing…');
       final r = await guard(() => Api.i.upload('/contacts/import', file.$1, file.$2, fields: {if (village != null) 'village_id': '${village['id']}'}));
       if (r != null) {
         await Get.dialog(AlertDialog(
           title: Text('import'.tr),
-          content: SingleChildScrollView(child: Text('Added ${r['inserted']}, updated ${r['updated']}, errors ${(r['errors'] as List).length}\n\n'
+          content: SingleChildScrollView(child: Text('Added ${r['inserted']}, updated ${r['updated']}, errors ${(r['errors'] as List).length}'
+              '${(r['areas_created'] ?? 0) > 0 ? '\nNew tehsils/villages created: ${r['areas_created']}' : ''}\n\n'
               '${(r['errors'] as List).take(30).map((e) => 'Row ${e['row']}: ${e['message']}').join('\n')}')),
           actions: [FilledButton(onPressed: Get.back, child: const Text('OK'))],
         ));
@@ -127,7 +128,8 @@ class _ContactsViewState extends State<ContactsView> {
   Widget build(BuildContext context) {
     final p = context.pal;
     final s = Session.to;
-    final activeFilters = _f.entries.where((e) => e.key != 'q' && e.value != null && e.value != '').length;
+    final activeFilters = _f.entries.where((e) => e.key != 'q' && !e.key.startsWith('_') && e.key != 'area_id' && e.value != null && e.value != '').length
+        + (_f['area_ids'] == null && _f['area_id'] != null ? 1 : 0);
     return AppPage(
       title: 'contacts'.tr,
       back: widget.standalone,
@@ -200,7 +202,7 @@ class ContactTile extends StatelessWidget {
     final p = context.pal;
     final sub = [
       if (c['age'] != null) '${c['age']}${c['gender'] ?? ''}',
-      c['village'],
+      [c['village'], c['tehsil']].whereType<String>().join(', '),
       if (c['voter_list_no'] != null) c['voter_list_no'],
     ].join(' · ');
     return Glass(
@@ -287,7 +289,7 @@ class FilterSheet extends StatefulWidget {
 
 class _FilterSheetState extends State<FilterSheet> {
   late final Map<String, dynamic> f = {...widget.initial};
-  String? _areaName;
+  List<Map> _areas = [];
   final _ageMin = TextEditingController(), _ageMax = TextEditingController(), _booth = TextEditingController();
 
   @override
@@ -296,7 +298,19 @@ class _FilterSheetState extends State<FilterSheet> {
     _ageMin.text = '${f['age_min'] ?? ''}';
     _ageMax.text = '${f['age_max'] ?? ''}';
     _booth.text = '${f['booth_no'] ?? ''}';
-    _areaName = f['_area_name'];
+    // Older saved lists hold a single area_id; treat it as a one-area list.
+    if (f['area_id'] != null && f['area_ids'] == null) {
+      f['area_ids'] = [f['area_id']];
+      if (f['_area_name'] != null) f['_areas'] = [{'id': f['area_id'], 'name': f['_area_name']}];
+    }
+    f.remove('area_id'); f.remove('_area_name');
+    _areas = [for (final a in (f['_areas'] as List? ?? [])) Map.from(a)];
+  }
+
+  String? _areaLabel() {
+    if (_areas.isNotEmpty) return _areas.map((a) => a['name']).join(', ');
+    final n = (f['area_ids'] as List?)?.length ?? 0;
+    return n == 0 ? null : '$n ${'areas'.tr}';
   }
 
   Widget _seg(String key, List<(String?, String)> opts) => Padding(
@@ -312,9 +326,14 @@ class _FilterSheetState extends State<FilterSheet> {
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
           Text('filters'.tr, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 16),
-          PickerField(label: 'area'.tr, value: _areaName, onTap: () async {
-            final a = await pickArea(level: null, title: 'area'.tr);
-            if (a != null) setState(() { f['area_id'] = a['id']; f['_area_name'] = _areaName = a['name']; });
+          PickerField(label: 'area'.tr, value: _areaLabel(), onTap: () async {
+            final r = await pickAreas(initial: _areas, title: 'area'.tr);
+            if (r == null) return;
+            setState(() {
+              _areas = r;
+              f['area_ids'] = r.isEmpty ? null : [for (final a in r) a['id']];
+              f['_areas'] = r.isEmpty ? null : r;
+            });
           }),
           const SizedBox(height: 14),
           Text('gender'.tr), const SizedBox(height: 6),

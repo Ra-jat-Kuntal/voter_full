@@ -12,7 +12,8 @@ const strs = z.preprocess((v) => (typeof v === 'string' ? v.split(',').filter(Bo
 /** Every condition is ANDed; multiple values inside one condition are ORed. Saved filters store this object. */
 export const contactFilter = z.object({
   q: z.string().trim().optional(),                 // name, mobile or voter list no.
-  area_id: z.coerce.number().int().positive().optional(),  // any level: district, city, tehsil or village
+  area_id: z.coerce.number().int().positive().optional(),  // any level: district, tehsil or village
+  area_ids: ids.optional(),                        // several areas at any level, ORed
   village_ids: ids.optional(),
   gender: strs.pipe(z.array(z.enum(['M', 'F', 'O']))).optional(),
   age_min: z.coerce.number().int().min(0).optional(),
@@ -48,6 +49,7 @@ export function buildContactWhere(me: AuthUser, f: ContactFilter, w = new Where(
     w.add(`(${parts.join(' or ')})`);
   }
   if (f.area_id) w.add(`exists (select 1 from areas fa where fa.id = c.village_id and fa.ancestors @> array[${w.p(f.area_id)}::bigint])`);
+  if (f.area_ids?.length) w.add(`exists (select 1 from areas fa where fa.id = c.village_id and fa.ancestors && ${w.p(f.area_ids)}::bigint[])`);
   if (f.village_ids?.length) w.add(`c.village_id = any(${w.p(f.village_ids)}::bigint[])`);
   if (f.gender?.length) w.add(`c.gender = any(${w.p(f.gender)}::char(1)[])`);
   if (f.age_min !== undefined) w.add(`contact_age(c) >= ${w.p(f.age_min)}`);
@@ -63,5 +65,7 @@ export function buildContactWhere(me: AuthUser, f: ContactFilter, w = new Where(
   return w;
 }
 
-export const CONTACT_COLS = `c.id, c.village_id, v.name as village, c.name, c.father_name, c.gender, c.dob, contact_age(c) as age,
+/** Needs `join areas v on v.id = c.village_id`. ancestors run district, tehsil, village. */
+export const CONTACT_COLS = `c.id, c.village_id, v.name as village,
+  (select t.name from areas t where t.id = v.ancestors[2]) as tehsil, (select d.name from areas d where d.id = v.ancestors[1]) as district, c.name, c.father_name, c.gender, c.dob, contact_age(c) as age,
   c.anniversary, c.mobile, c.alt_mobile, c.address, c.booth_no, c.voter_list_no, c.status, c.tags, c.notes, c.created_at, c.updated_at`;

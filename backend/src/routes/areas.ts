@@ -61,7 +61,7 @@ export default async function (app: FastifyInstance) {
     return q(
       `select a.id, a.level, a.name, a.name_hi,
               (select string_agg(p.name, ' / ' order by p.level) from areas p where p.id = any(a.ancestors) and p.id <> a.id) as path
-         from areas a ${w.sql} order by a.level, a.name limit 50`,
+         from areas a ${w.sql} order by a.level, a.name limit 300`,
       w.params,
     );
   });
