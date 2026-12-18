@@ -291,3 +291,45 @@ test('follow-ups due filter and meeting notify', async () => {
   assert.equal(r.status, 200);
   assert.equal(r.body.whatsapp_configured, false);
 });
+
+test('same-name villages: import needs district and tehsil; export and filters carry the full address', async () => {
+  const etah = (await call('super', 'GET', '/api/areas')).body.find((a: any) => a.name === 'Etah');
+  const tehsils = (await call('super', 'POST', '/api/areas/bulk', { parent_id: etah.id, names: ['Aliganj', 'Jalesar'] })).body.areas;
+  const [ali, jal] = tehsils;
+  const v1 = (await call('super', 'POST', '/api/areas/bulk', { parent_id: ali.id, names: ['Rampur'] })).body.areas[0];
+  const v2 = (await call('super', 'POST', '/api/areas/bulk', { parent_id: jal.id, names: ['Rampur'] })).body.areas[0];
+  // search lists every district, not only the first 50
+  assert.equal((await call('super', 'GET', '/api/areas/search?level=0')).body.length, 75);
+
+  const boundary = '----y';
+  const up = (csv: string) => app.inject({ method: 'POST', url: '/api/contacts/import',
+    payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="l.csv"\r\nContent-Type: text/csv\r\n\r\n${csv}\r\n--${boundary}--\r\n`,
+    headers: { authorization: `Bearer ${tok.super}`, 'content-type': `multipart/form-data; boundary=${boundary}` } });
+  const r = (await up('name,district,tehsil,village,voter no\n' +
+    'Only Village,,,Rampur,RP/1\n' +           // two Rampurs: refused
+    'Aliganj Voter,Etah,Aliganj,Rampur,RP/2\n' +
+    'Jalesar Voter,etah,JALESAR,rampur,RP/3\n' + // case does not matter
+    'Tehsil Only,,Jalesar,Rampur,RP/4\n' +      // tehsil alone is enough here
+    'Wrong Tehsil,Etah,Kasganj,Rampur,RP/5\n')).json();
+  assert.equal(r.inserted, 3);
+  assert.deepEqual(r.errors.map((e: any) => e.row), [2, 6]);
+  assert.match(r.errors[0].message, /more than one village/);
+  const one = async (vno: string) => (await call('super', 'GET', `/api/contacts?q=${vno}&limit=1`)).body.rows[0];
+  assert.equal((await one('RP/2')).village_id, v1.id);
+  assert.equal((await one('RP/3')).village_id, v2.id);
+  assert.deepEqual([(await one('RP/4')).district, (await one('RP/4')).tehsil, (await one('RP/4')).village], ['Etah', 'Jalesar', 'Rampur']);
+
+  // several areas at once, at any level
+  const both = (await call('super', 'GET', `/api/contacts?area_ids=${v1.id},${jal.id}&limit=10`)).body;
+  assert.equal(both.total, 3);
+  assert.equal((await call('super', 'GET', `/api/contacts?area_ids=${v1.id}&limit=10`)).body.total, 1);
+
+  const ex = await app.inject({ method: 'GET', url: `/api/contacts/export?area_ids=${etah.id}`, headers: { authorization: `Bearer ${tok.super}` } });
+  const lines = ex.body.replace(/^\uFEFF/, '').trim().split('\n');
+  assert.match(lines[0], /,district,tehsil,village,/);
+  assert.ok(lines.some((l) => l.includes(',Etah,Aliganj,Rampur,')));
+  // the exported file imports back unchanged
+  const again = (await up(ex.body.replace(/^\uFEFF/, ''))).json();
+  assert.equal(again.errors.length, 0);
+  assert.equal(again.updated, 3);
+});

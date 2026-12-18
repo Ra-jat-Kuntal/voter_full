@@ -46,7 +46,7 @@ class Api {
   Uri uri(String path, [Map<String, dynamic>? query]) {
     final q = <String, String>{};
     query?.forEach((k, v) {
-      if (v == null || v == '' || (v is List && v.isEmpty)) return;
+      if (k.startsWith('_') || v == null || v == '' || (v is List && v.isEmpty)) return; // _keys are UI-only
       q[k] = v is List ? v.join(',') : '$v';
     });
     return Uri.parse('$baseUrl/api$path').replace(queryParameters: q.isEmpty ? null : q);

@@ -16,7 +16,9 @@ const ALIASES: Record<string, string[]> = {
   address: ['address', 'पता', 'house'],
   booth_no: ['booth', 'booth no', 'booth number', 'part no', 'बूथ'],
   voter_list_no: ['voter list no', 'voter no', 'epic', 'epic no', 'voter id', 'serial no', 'वोटर लिस्ट सं.'],
-  village: ['village', 'गाँव', 'गांव', 'gram'],
+  district: ['district', 'जिला', 'जनपद', 'zila'],
+  tehsil: ['tehsil', 'तहसील', 'taluka'],
+  village: ['village', 'गाँव', 'गांव', 'gram', 'ग्राम'],
   village_id: ['village_id', 'village id'],
   status: ['status', 'स्थिति'],
   tags: ['tags'],
@@ -55,11 +57,22 @@ export async function importContacts(me: AuthUser, buf: Buffer, filename: string
   const res: ImportResult = { total: raw.length, inserted: 0, updated: 0, errors: [] };
   if (raw.length > 400_000) { res.errors.push({ row: 0, message: 'File has more than 4 lakh rows; split it' }); return res; }
 
-  // Villages in scope, by lower-case name, for the "village" column.
-  const scopeSql = me.role === 'super_admin' ? '' : 'and ancestors @> array[$1::bigint]';
-  const villages = await q<{ id: number; name: string }>(`select id, name from areas where level = 2 ${scopeSql}`, me.role === 'super_admin' ? [] : [me.scope_area_id]);
-  const byName = new Map<string, number | 'dup'>();
-  for (const v of villages) byName.set(v.name.toLowerCase(), byName.has(v.name.toLowerCase()) ? 'dup' : v.id);
+  // Villages in scope, keyed by "district|tehsil|village" (lower case), with any of the
+  // three parts left blank, so a row may give the full address or only part of it.
+  const scopeSql = me.role === 'super_admin' ? '' : 'and v.ancestors @> array[$1::bigint]';
+  const villages = await q<{ id: number; name: string; tehsil: string; district: string }>(
+    `select v.id, v.name, t.name as tehsil, d.name as district
+       from areas v join areas t on t.id = v.ancestors[2] join areas d on d.id = v.ancestors[1]
+      where v.level = 2 ${scopeSql}`,
+    me.role === 'super_admin' ? [] : [me.scope_area_id]);
+  const byPath = new Map<string, number | 'dup'>();
+  const low = (s: unknown) => (s === undefined || s === null ? '' : String(s).trim().toLowerCase());
+  for (const v of villages) {
+    for (const d of [low(v.district), '']) for (const t of [low(v.tehsil), '']) {
+      const k = `${d}|${t}|${low(v.name)}`;
+      byPath.set(k, byPath.has(k) && byPath.get(k) !== v.id ? 'dup' : v.id);
+    }
+  }
   const allowed = new Set(villages.map((v) => v.id));
 
   const good = new Map<string, unknown[]>(); // keyed by voter_list_no (or row number) so in-file duplicates collapse
@@ -73,11 +86,13 @@ export async function importContacts(me: AuthUser, buf: Buffer, filename: string
     let village: number | undefined;
     if (o.village_id) village = Number(o.village_id);
     else if (o.village) {
-      const hit = byName.get(String(o.village).trim().toLowerCase());
-      if (hit === 'dup') return fail(`Village "${o.village}" matches more than one village; use village_id`);
+      const where = [o.village, o.tehsil, o.district].filter((x) => x !== undefined).map((x) => String(x).trim()).join(', ');
+      const hit = byPath.get(`${low(o.district)}|${low(o.tehsil)}|${low(o.village)}`);
+      if (hit === 'dup') return fail(`"${where}" matches more than one village; fill in the district and tehsil columns`);
       village = hit;
-      if (!village) return fail(`Village "${o.village}" not found in your area`);
-    } else village = defaultVillage;
+      if (!village) return fail(`Village "${where}" not found in your area`);
+    } else if (o.district || o.tehsil) return fail('Village is missing');
+    else village = defaultVillage;
     if (!village || !allowed.has(village)) return fail('Village missing or outside your area');
     let mobile: string | null = o.mobile ? String(o.mobile).replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '') : null;
     if (mobile && !/^[6-9]\d{9}$/.test(mobile)) return fail(`Mobile "${o.mobile}" is not a valid 10-digit number`);

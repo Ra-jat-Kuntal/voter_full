@@ -76,7 +76,7 @@ export default async function (app: FastifyInstance) {
   app.get('/contacts/export', async (req, rep) => {
     canExport(req);
     const f = parse(contactFilter, req.query);
-    const head = ['id', 'name', 'father_name', 'gender', 'age', 'dob', 'anniversary', 'mobile', 'address', 'village', 'booth_no', 'voter_list_no', 'status', 'tags'];
+    const head = ['id', 'name', 'father_name', 'gender', 'age', 'dob', 'anniversary', 'mobile', 'address', 'district', 'tehsil', 'village', 'booth_no', 'voter_list_no', 'status', 'tags'];
     const cell = (v: unknown) => {
       const s = v === null || v === undefined ? '' : Array.isArray(v) ? v.join('|') : String(v);
       const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; // block spreadsheet formula injection
@@ -99,7 +99,7 @@ export default async function (app: FastifyInstance) {
       n += rows.length;
     }
     rep.raw.end();
-    await logActivity(req.me, `exported ${n} contacts`, 'contact', undefined, f.area_id ?? null, { filter: f });
+    await logActivity(req.me, `exported ${n} contacts`, 'contact', undefined, f.area_id ?? (f.area_ids?.length === 1 ? f.area_ids[0] : null), { filter: f });
     return rep;
   });
 
